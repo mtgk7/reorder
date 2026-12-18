@@ -134,7 +134,7 @@ from src.ui_helpers import (
 # _SCHEMA_VER değiştiğinde cache kırılır ve init_db() yeniden çalışır.
 # Yeni tablo/sütun eklendiğinde bu sabiti artır!
 # ─────────────────────────────────────────────────────────────────────────────
-_SCHEMA_VER = "v12"  # stores.hb_merchant_id/hb_username/hb_password (Hepsiburada API)
+_SCHEMA_VER = "v13"  # users.plan_expires_at (plan süresi takibi)
 
 
 @st.cache_resource

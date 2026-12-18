@@ -93,6 +93,18 @@ def run() -> None:
             </div>""",
             unsafe_allow_html=True,
         )
+        _exp = user.get("plan_expires_at")
+        if _cur_plan != "Starter" and _exp:
+            from datetime import datetime as _dt
+            _days_left = (_exp - _dt.utcnow()).days
+            _exp_txt = _exp.strftime("%d.%m.%Y")
+            if _days_left <= 7:
+                st.warning(
+                    f"⏰ Planınız **{_exp_txt}** tarihinde sona eriyor ({max(_days_left, 0)} gün kaldı). "
+                    "Kesinti olmaması için yenileyin: aşağıdan planı tekrar seçip Shopier'den ödeme yapın."
+                )
+            else:
+                st.caption(f"Plan bitiş tarihi: {_exp_txt} ({_days_left} gün kaldı)")
         _upgrade_plan = _PLAN_UPGRADE.get(_cur_plan)
         if _upgrade_plan:
             st.markdown(f"**{_upgrade_plan}** planına yükselterek daha fazla özelliğe erişin.")

@@ -419,6 +419,7 @@ def _migrate_postgres(cur) -> None:
     # ADD COLUMN IF NOT EXISTS is a no-op once the column exists — SET DEFAULT
     # is required to actually change the default for a pre-existing column.
     cur.execute("ALTER TABLE users ALTER COLUMN plan SET DEFAULT 'Starter'")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TIMESTAMP")
     cur.execute("UPDATE users SET plan = 'Starter' WHERE plan IS NULL")
     cur.execute("UPDATE users SET plan_period = 'm' WHERE plan_period IS NULL")
 
@@ -696,7 +697,8 @@ def _migrate_sqlite(cur) -> None:
     """)
 
     # ── Plan sistemi ──────────────────────────────────────────────────────────
-    for col_def in [("plan", "TEXT DEFAULT 'Starter'"), ("plan_period", "TEXT DEFAULT 'm'")]:
+    for col_def in [("plan", "TEXT DEFAULT 'Starter'"), ("plan_period", "TEXT DEFAULT 'm'"),
+                    ("plan_expires_at", "TIMESTAMP")]:
         try:
             cur.execute(f"ALTER TABLE users ADD COLUMN {col_def[0]} {col_def[1]}")
         except Exception:
@@ -883,6 +885,52 @@ def save_user_plan(user_id: int, plan: str, plan_period: str) -> None:
     )
     conn.commit()
     conn.close()
+
+
+_PLAN_DAYS = {"m": 30, "q": 90}
+
+
+def parse_expiry(value):
+    """DB'den gelen bitiş değerini (datetime / ISO metin / None) naive datetime'a çevirir."""
+    if not value:
+        return None
+    from datetime import datetime as _dt
+    if isinstance(value, _dt):
+        return value.replace(tzinfo=None)
+    try:
+        return _dt.fromisoformat(str(value).replace("Z", "").split("+")[0])
+    except ValueError:
+        return None
+
+
+def activate_user_plan(email: str, plan: str, period: str) -> dict | None:
+    """Ödemesi onaylanan planı açar ve bitiş tarihini ayarlar (yönetici işlemi).
+
+    Aynı plan hâlâ aktifse süre mevcut bitişin ÜSTÜNE eklenir (yenileme);
+    farklı plana geçişte süre bugünden başlar. Kullanıcı yoksa None döner.
+    """
+    from datetime import datetime, timedelta
+    if plan not in ("Starter", "Pro", "Enterprise") or period not in _PLAN_DAYS:
+        raise ValueError("plan: Starter/Pro/Enterprise, dönem: m/q olmalı")
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT id, plan, plan_expires_at FROM users WHERE email = ?",
+        (email.strip().lower(),),
+    ).fetchone()
+    if not row:
+        conn.close()
+        return None
+    now = datetime.utcnow()
+    cur_exp = parse_expiry(row["plan_expires_at"])
+    base = cur_exp if (cur_exp and cur_exp > now and row["plan"] == plan) else now
+    new_exp = base + timedelta(days=_PLAN_DAYS[period])
+    conn.execute(
+        "UPDATE users SET plan = ?, plan_period = ?, plan_expires_at = ? WHERE id = ?",
+        (plan, period, new_exp.strftime("%Y-%m-%d %H:%M:%S"), row["id"]),
+    )
+    conn.commit()
+    conn.close()
+    return {"id": row["id"], "plan": plan, "period": period, "expires_at": new_exp}
 
 
 # ─── Şifre sıfırlama ─────────────────────────────────────────────────────────

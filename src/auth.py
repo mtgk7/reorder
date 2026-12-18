@@ -167,7 +167,7 @@ def login_user(email: str, password: str) -> dict:
 
     conn = get_connection()
     row = conn.execute(
-        "SELECT id, email, password_hash, store_name, plan, plan_period FROM users WHERE email = ?",
+        "SELECT id, email, password_hash, store_name, plan, plan_period, plan_expires_at FROM users WHERE email = ?",
         (email,),
     ).fetchone()
     conn.close()
@@ -178,16 +178,44 @@ def login_user(email: str, password: str) -> dict:
     # Başarılı giriş — sayaç sıfırlanır
     _rate_limit_reset(f"login:{email}")
 
+    plan, period, exp = _resolve_plan(row)
     return {
         "success": True,
         "user": {
             "id": row["id"],
             "email": row["email"],
             "store_name": row["store_name"],
-            "plan": row["plan"] or "Starter",
-            "plan_period": row["plan_period"] or "m",
+            "plan": plan,
+            "plan_period": period,
+            "plan_expires_at": exp,
         },
     }
+
+
+def _resolve_plan(row):
+    """Plan süresi dolmuşsa kullanıcıyı Starter'a düşürür (DB'de de).
+
+    Bitiş tarihi boş olan ücretli planlar (süre takibinden önce açılanlar) dokunulmaz.
+    Dönüş: (plan, plan_period, plan_expires_at)
+    """
+    from datetime import datetime
+    from src.database import parse_expiry
+    plan = row["plan"] or "Starter"
+    period = row["plan_period"] or "m"
+    exp = parse_expiry(row["plan_expires_at"])
+    if plan != "Starter" and exp is not None and exp < datetime.utcnow():
+        try:
+            conn = get_connection()
+            conn.execute(
+                "UPDATE users SET plan = 'Starter', plan_period = 'm', plan_expires_at = NULL WHERE id = ?",
+                (row["id"],),
+            )
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+        return "Starter", "m", None
+    return plan, period, exp
 
 
 def update_store_name(user_id: int, new_name: str) -> dict:
@@ -237,7 +265,7 @@ def verify_session_token(token: str) -> dict | None:
     conn = get_connection()
     row = conn.execute(
         """
-        SELECT u.id, u.email, u.store_name, u.plan, u.plan_period
+        SELECT u.id, u.email, u.store_name, u.plan, u.plan_period, u.plan_expires_at
         FROM   session_tokens st
         JOIN   users u ON u.id = st.user_id
         WHERE  st.token = ?
@@ -248,12 +276,14 @@ def verify_session_token(token: str) -> dict | None:
     conn.close()
     if not row:
         return None
+    plan, period, exp = _resolve_plan(row)
     return {
         "id": row["id"],
         "email": row["email"],
         "store_name": row["store_name"],
-        "plan": row["plan"] or "Starter",
-        "plan_period": row["plan_period"] or "m",
+        "plan": plan,
+        "plan_period": period,
+        "plan_expires_at": exp,
     }
 
 
