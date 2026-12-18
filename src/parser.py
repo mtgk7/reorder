@@ -4,6 +4,7 @@ Farklı Trendyol export formatlarını otomatik tanır.
 """
 import re
 import io
+import hashlib
 from datetime import datetime
 from pathlib import Path
 
@@ -207,7 +208,17 @@ def parse_trendyol_file(file) -> dict:
     if "order_number" in col_map:
         out["order_number"] = raw[col_map["order_number"]].astype(str).str.strip()
     else:
-        out["order_number"] = [f"AUTO-{i}" for i in range(len(raw))]
+        # Satır sırasına değil içeriğe dayalı: aynı dosya tekrar yüklenince aynı numara çıkar,
+        # farklı dosyalardaki farklı siparişler birbirine çakışmaz.
+        out["order_number"] = [
+            "AUTO-" + hashlib.sha1(
+                f"{d}|{c}|{a}|{p}".encode("utf-8")
+            ).hexdigest()[:10]
+            for d, c, a, p in zip(
+                out["order_date"], out["customer_identifier"], out["total_amount"],
+                raw[col_map["product_name"]].astype(str).str.strip() if "product_name" in col_map else [""] * len(raw),
+            )
+        ]
         warnings.append("Sipariş numarası sütunu bulunamadı; otomatik numara atandı.")
 
     out["product_name"] = raw[col_map["product_name"]].astype(str).str.strip() if "product_name" in col_map else ""
@@ -254,6 +265,15 @@ def import_to_db(
     """
     if batch is None:
         batch = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    # Trendyol'da bir sipariş birden çok ürün satırı içerir (aynı sipariş no + müşteri).
+    # Veritabanı (sipariş no, müşteri) çiftini benzersiz tuttuğundan 2. satır eskiden
+    # "tekrar" sanılıp atılıyordu; şimdi 'NO#2', 'NO#3' olarak saklanır. Aynı dosya
+    # yeniden yüklenince aynı anahtarlar üretilir, yani tekrar yükleme yine çift kayıt açmaz.
+    df = df.copy()
+    _n = df["order_number"].astype(str)
+    _dup = df.groupby([_n, df["customer_identifier"].astype(str)]).cumcount()
+    df["order_number"] = _n.where(_dup == 0, _n + "#" + (_dup + 1).astype(str))
 
     conn = get_connection()
     cur = conn.cursor()
@@ -309,6 +329,13 @@ def import_to_db(
 
     conn.commit()
     conn.close()
+    if inserted:
+        # Analizler 30 dk önbellekte tutulur; yeni veri görünmezse müşteri "çalışmıyor" sanar.
+        try:
+            import streamlit as st
+            st.cache_data.clear()
+        except Exception:
+            pass
     return {"inserted": inserted, "skipped": skipped, "batch": batch}
 
 

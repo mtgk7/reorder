@@ -23,10 +23,58 @@ def _rows_to_df(rows) -> pd.DataFrame:
     return pd.DataFrame([[r[c] for c in cols] for r in rows], columns=cols)
 
 
+def _norm_status(s: pd.Series) -> pd.Series:
+    """Durum metnini Türkçe harflere duyarsız küçültür ('İade', 'IADE', 'iade' hepsi 'iade' olur)."""
+    return (
+        s.fillna("").astype(str)
+        .str.replace("İ", "i", regex=False).str.replace("I", "i", regex=False)
+        .str.replace("ı", "i", regex=False).str.lower()
+    )
+
+
+def is_cancelled(status: pd.Series) -> pd.Series:
+    return _norm_status(status).str.contains(r"iptal|cancel", regex=True)
+
+
+def is_returned(status: pd.Series) -> pd.Series:
+    return _norm_status(status).str.contains(r"iade|return|refund", regex=True)
+
+
+def is_cancelled_or_returned(status: pd.Series) -> pd.Series:
+    """İptal veya iade edilmiş siparişler gelire/müşteriye/analize DAHİL EDİLMEZ."""
+    return is_cancelled(status) | is_returned(status)
+
+
+def _with_order_key(df: pd.DataFrame) -> pd.DataFrame:
+    """Gerçek sipariş kimliği: aynı siparişin ürün satırları ('T7001', 'T7001#2') tek sipariştir."""
+    df = df.copy()
+    base = df["order_number"].astype(str).str.replace(r"#\d+$", "", regex=True)
+    df["order_key"] = base + "|" + df["customer_identifier"].astype(str)
+    return df
+
+
+def _n_orders(d: pd.DataFrame) -> int:
+    return int(d["order_key"].nunique()) if not d.empty else 0
+
+
 @st.cache_data(ttl=1800, show_spinner=False)
 def _fetch_orders(user_id: int, store_id: int | None = None) -> pd.DataFrame:
-    """Kullanıcıya (veya mağazaya) ait tüm siparişleri döndürür.
-    300s önbellek: tüm analytics fonksiyonları tek DB sorgusunu paylaşır."""
+    """Analize giren siparişler: iptal/iade edilenler HARİÇ, 'order_key' sütunlu.
+    Tüm analiz fonksiyonları bunu kullanır; iade/iptal sayıları için _fetch_all_orders."""
+    df = _fetch_all_orders(user_id, store_id)
+    if df.empty:
+        return df
+    if "status" in df.columns:
+        df = df[~is_cancelled_or_returned(df["status"])]
+    if df.empty:
+        return df.reset_index(drop=True)
+    return _with_order_key(df).reset_index(drop=True)
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _fetch_all_orders(user_id: int, store_id: int | None = None) -> pd.DataFrame:
+    """Kullanıcıya (veya mağazaya) ait TÜM siparişler (iptal/iade dahil).
+    Önbellek: tüm analytics fonksiyonları tek DB sorgusunu paylaşır."""
     conn = get_connection()
     if store_id is not None:
         rows = conn.execute(
@@ -76,12 +124,12 @@ def get_summary_metrics(user_id: int, store_id: int | None = None) -> dict:
     if df.empty:
         return empty
 
-    total_orders = len(df)
+    total_orders = _n_orders(df)
     unique_customers = df["customer_identifier"].nunique()
     total_revenue = df["total_amount"].sum()
-    avg_order_value = df["total_amount"].mean()
+    avg_order_value = total_revenue / total_orders if total_orders else 0.0
 
-    cust_counts = df.groupby("customer_identifier")["id"].count()
+    cust_counts = df.groupby("customer_identifier")["order_key"].nunique()
     repeat_customers = int((cust_counts > 1).sum())
     repeat_rate = round(repeat_customers / unique_customers * 100, 1) if unique_customers else 0.0
 
@@ -167,7 +215,7 @@ def get_monthly_trend(user_id: int, store_id: int | None = None) -> pd.DataFrame
     monthly = (
         df.groupby("month")
         .agg(
-            orders=("id", "count"),
+            orders=("order_key", "nunique"),
             revenue=("total_amount", "sum"),
             unique_customers=("customer_identifier", "nunique"),
         )
@@ -225,7 +273,7 @@ def get_customer_segments(user_id: int, store_id: int | None = None) -> pd.DataF
     stats = (
         df.groupby("customer_identifier")
         .agg(
-            total_orders=("id", "count"),
+            total_orders=("order_key", "nunique"),
             total_revenue=("total_amount", "sum"),
             first_purchase=("order_date", "min"),
             last_purchase=("order_date", "max"),
@@ -299,24 +347,31 @@ def get_order_status_kpis(user_id: int, store_id: int | None = None) -> dict:
     Anahtarlar:
         total_revenue, pending, completed
     """
-    df = _fetch_orders(user_id, store_id)
+    df = _fetch_all_orders(user_id, store_id)
+    empty = {"total_revenue": 0.0, "pending": 0, "completed": 0,
+             "cancelled": 0, "returned": 0, "excluded_revenue": 0.0}
     if df.empty:
-        return {"total_revenue": 0.0, "pending": 0, "completed": 0}
+        return empty
 
-    total_revenue = float(df["total_amount"].sum())
+    df = _with_order_key(df)
+    bad = is_cancelled_or_returned(df["status"]) if "status" in df.columns else pd.Series(False, index=df.index)
+    valid, excluded = df[~bad], df[bad]
+    total_revenue = float(valid["total_amount"].sum())
 
-    status_col = df.get("status", pd.Series(dtype=str))
-    status_lower = status_col.fillna("").str.strip().str.lower()
+    status_lower = valid["status"].fillna("").str.strip().str.lower() if "status" in valid.columns else pd.Series("", index=valid.index)
     # Türkçe ve İngilizce status değerlerini kapsıyoruz
     pending_vals   = {"pending", "işlemde", "hazırlanıyor", "beklemede"}
     completed_vals = {"completed", "teslim edildi", "delivered", "tamamlandı"}
-    pending   = int(status_lower.isin(pending_vals).sum())
-    completed = int(status_lower.isin(completed_vals).sum())
+    pending   = int(valid.loc[status_lower.isin(pending_vals), "order_key"].nunique())
+    completed = int(valid.loc[status_lower.isin(completed_vals), "order_key"].nunique())
 
     return {
-        "total_revenue": round(total_revenue, 2),
-        "pending":       pending,
-        "completed":     completed,
+        "total_revenue":    round(total_revenue, 2),
+        "pending":          pending,
+        "completed":        completed,
+        "cancelled":        int(excluded.loc[is_cancelled(excluded["status"]), "order_key"].nunique()) if not excluded.empty else 0,
+        "returned":         int(excluded.loc[is_returned(excluded["status"]) & ~is_cancelled(excluded["status"]), "order_key"].nunique()) if not excluded.empty else 0,
+        "excluded_revenue": round(float(excluded["total_amount"].sum()), 2),
     }
 
 
@@ -382,7 +437,7 @@ def get_daily_revenue(user_id: int, days: int = 30, store_id: int | None = None)
 
     daily = (
         source.groupby(source["order_date"].dt.date)
-        .agg(revenue=("total_amount", "sum"), orders=("id", "count"))
+        .agg(revenue=("total_amount", "sum"), orders=("order_key", "nunique"))
         .reset_index()
         .rename(columns={"order_date": "date"})
         .sort_values("date")
@@ -414,9 +469,9 @@ def get_customer_detail(
     cdf["cumulative_ltv"] = cdf["total_amount"].cumsum()
     cdf["date_str"] = cdf["order_date"].dt.strftime("%Y-%m-%d")
 
-    total_orders   = len(cdf)
+    total_orders   = _n_orders(cdf)
     total_revenue  = round(float(cdf["total_amount"].sum()), 2)
-    avg_order      = round(float(cdf["total_amount"].mean()), 2)
+    avg_order      = round(total_revenue / total_orders, 2) if total_orders else 0.0
     first_date     = cdf["order_date"].min()
     last_date      = cdf["order_date"].max()
     days_since     = int((pd.Timestamp.now() - last_date).days)
@@ -458,7 +513,7 @@ def get_customer_detail(
 
     # Alışveriş kadansı — siparişler arası ortalama gün
     if total_orders >= 2:
-        order_dates = cdf["order_date"].sort_values().reset_index(drop=True)
+        order_dates = cdf.groupby("order_key")["order_date"].min().sort_values().reset_index(drop=True)
         gaps = [(order_dates[i] - order_dates[i - 1]).days for i in range(1, len(order_dates))]
         avg_cadence = round(sum(gaps) / len(gaps))
     else:
@@ -564,7 +619,7 @@ def get_product_analysis(user_id: int, store_id: int | None = None) -> dict:
     if df.empty:
         return {"retention": pd.DataFrame(), "ltv": pd.DataFrame()}
 
-    order_counts = df.groupby("customer_identifier")["id"].count()
+    order_counts = df.groupby("customer_identifier")["order_key"].nunique()
 
     rows = []
     for product, grp in df.groupby("product_name"):
@@ -805,11 +860,13 @@ def get_period_comparison(
     def _agg(d: pd.DataFrame) -> dict:
         if d.empty:
             return {"revenue": 0.0, "orders": 0, "unique_customers": 0, "avg_order": 0.0}
+        _rev = round(float(d["total_amount"].sum()), 2)
+        _ord = _n_orders(d)
         return {
-            "revenue":          round(float(d["total_amount"].sum()), 2),
-            "orders":           len(d),
+            "revenue":          _rev,
+            "orders":           _ord,
             "unique_customers": d["customer_identifier"].nunique(),
-            "avg_order":        round(float(d["total_amount"].mean()), 2),
+            "avg_order":        round(_rev / _ord, 2) if _ord else 0.0,
         }
 
     def _pct(cur, prev) -> float:
@@ -1057,19 +1114,22 @@ def get_segment_recommendations(user_id: int, store_id: int | None = None) -> li
 @st.cache_data(ttl=1800, show_spinner=False)
 def get_return_analysis(user_id: int, store_id: int | None = None) -> dict:
     """İade analizi — ürün bazlı iade oranı, aylık trend."""
-    df = _fetch_orders(user_id, store_id)
+    df = _fetch_all_orders(user_id, store_id)
     if df.empty:
         return {"has_data": False}
 
-    total = len(df)
-    iade = df[df["status"].str.contains("İade", na=False, case=False)]
-    iade_rate = len(iade) / total * 100 if total > 0 else 0
+    df = _with_order_key(df)
+    df["_ret"] = is_returned(df["status"])
+    total = _n_orders(df)
+    iade_orders = int(df.loc[df["_ret"], "order_key"].nunique())
+    iade_rate = iade_orders / total * 100 if total > 0 else 0
+    iade = df[df["_ret"]]
 
     # Ürün bazlı iade oranı
     if "product_name" in df.columns and df["product_name"].str.strip().ne("").any():
         prod = df.groupby("product_name").agg(
             toplam=("status", "count"),
-            iade=("status", lambda x: x.str.contains("İade", na=False, case=False).sum()),
+            iade=("_ret", "sum"),
         ).reset_index()
         prod["iade_oran"] = (prod["iade"] / prod["toplam"] * 100).round(1)
         prod = prod[prod["toplam"] >= 2].sort_values("iade_oran", ascending=False)
@@ -1081,14 +1141,15 @@ def get_return_analysis(user_id: int, store_id: int | None = None) -> dict:
     df2["ay"] = df2["order_date"].dt.to_period("M").astype(str)
     monthly = df2.groupby("ay").agg(
         toplam=("status", "count"),
-        iade=("status", lambda x: x.str.contains("İade", na=False, case=False).sum()),
+        iade=("_ret", "sum"),
     ).reset_index()
     monthly["iade_oran"] = (monthly["iade"] / monthly["toplam"] * 100).round(1)
 
     return {
         "has_data": True,
         "total_orders": total,
-        "total_returns": len(iade),
+        "total_returns": iade_orders,
+        "total_cancelled": int(df.loc[is_cancelled(df["status"]), "order_key"].nunique()),
         "return_rate": round(iade_rate, 1),
         "by_product": prod,
         "monthly_trend": monthly,
@@ -1102,6 +1163,7 @@ def get_hourly_distribution(user_id: int, store_id: int | None = None) -> dict:
     if df.empty:
         return {"has_data": False}
 
+    df = df.drop_duplicates("order_key")   # çok ürünlü sipariş tek sipariştir
     has_hour = "order_hour" in df.columns and df["order_hour"].notna().sum() > 10
 
     if has_hour:
@@ -1152,7 +1214,7 @@ def get_city_distribution(user_id: int, store_id: int | None = None) -> dict:
     city_df["city"] = city_df["city"].str.strip()
 
     by_city = city_df.groupby("city").agg(
-        siparis=("order_number", "count"),
+        siparis=("order_key", "nunique"),
         gelir=("total_amount", "sum"),
         musteri=("customer_identifier", "nunique"),
     ).reset_index().sort_values("siparis", ascending=False)

@@ -205,6 +205,195 @@ def _():
             assert _PLAN_PRICES[per][plan][0] > 0
 
 
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Veri yükleme + analiz doğruluğu (bilinen sonuçlu Trendyol verisi)
+# ═════════════════════════════════════════════════════════════════════════════
+import pandas as pd  # noqa: E402
+import src.analytics as an  # noqa: E402
+from src.parser import import_to_db, parse_trendyol_file  # noqa: E402
+
+_TMP = pathlib.Path(tempfile.mkdtemp())
+_COLS = ["Sipariş Numarası", "Sipariş Tarihi", "Alıcı Adı Soyadı", "Ürün Adı", "Adet", "Tutar", "Durum", "İl"]
+_ROWS = [
+    ("T1001", "01.07.2026 10:15", "Ayşe Yılmaz", "Kahve Makinesi", 1, "100,00", "Teslim Edildi", "İstanbul"),
+    ("T1002", "05.08.2026 20:40", "Ayşe Yılmaz", "Kahve Makinesi", 1, "200,00", "Teslim Edildi", "İstanbul"),
+    ("T1003", "10.09.2026 14:05", "Ayşe Yılmaz", "Çay Bardağı Seti", 1, "150,00", "Teslim Edildi", "İstanbul"),
+    ("T1004", "01.12.2026 21:30", "Ayşe Yılmaz", "Mum Seti", 1, "250,00", "Teslim Edildi", "İstanbul"),
+    ("T2001", "10.07.2026 09:00", "Mehmet Kaya", "Robot Süpürge", 1, "300,00", "Teslim Edildi", "Ankara"),
+    ("T2002", "10.12.2026 11:20", "Mehmet Kaya", "Hava Fritözü", 1, "100,00", "Teslim Edildi", "Ankara"),
+    ("T3001", "15.12.2026 16:45", "Zeynep Demir", "Robot Süpürge", 1, "500,00", "Teslim Edildi", "İzmir"),
+    ("T4001", "01.03.2026 12:00", "Can Öztürk", "Mum Seti", 1, "80,00", "Teslim Edildi", "Bursa"),
+    ("T5001", "05.12.2026 13:10", "Elif Şahin", "Robot Süpürge", 1, "1.000,00", "İptal Edildi", "Antalya"),
+    ("T6001", "01.11.2026 18:00", "Burak Aydın", "Havlu Seti", 1, "60,00", "İade Edildi", "İstanbul"),
+    ("T6002", "20.11.2026 19:30", "Burak Aydın", "Havlu Seti", 1, "140,00", "Teslim Edildi", "İstanbul"),
+    ("T7001", "12.12.2026 15:00", "Selin Arslan", "Kahve Makinesi", 1, "50,00", "Teslim Edildi", "Ankara"),
+    ("T7001", "12.12.2026 15:00", "Selin Arslan", "Mum Seti", 1, "70,00", "Teslim Edildi", "Ankara"),  # aynı siparişte 2. ürün
+    ("T8001", "10.10.2026 08:30", "Okan Çelik", "Hava Fritözü", 1, "1.250,50 TL", "Teslim Edildi", "Adana"),
+]
+_XLSX = _TMP / "trendyol.xlsx"
+pd.DataFrame(_ROWS, columns=_COLS).to_excel(_XLSX, index=False)
+
+
+class _F:
+    def __init__(self, path):
+        self.name = os.path.basename(path)
+        self._f = open(path, "rb")
+
+    def __getattr__(self, k):
+        return getattr(self._f, k)
+
+
+_a_uid, _ = new_user("analiz1@example.com", chosen=True)
+_sid = d.get_connection().execute("SELECT id FROM stores WHERE user_id = ?", (_a_uid,)).fetchone()
+if _sid is None:
+    d.create_store(_a_uid, "Analiz Magaza")
+    _sid = d.get_connection().execute("SELECT id FROM stores WHERE user_id = ?", (_a_uid,)).fetchone()
+_sid = _sid["id"]
+
+
+@check("durum eşleştirme: İptal/İade/Cancelled/Returned (büyük-küçük harf, Türkçe İ) dışlanır")
+def _():
+    s = pd.Series(["İade Edildi", "iade edildi", "IADE", "İPTAL EDİLDİ", "iptal", "Cancelled", "Returned",
+                   "Teslim Edildi", "Kargoda", "Yeni", "Delivered", None])
+    got = an.is_cancelled_or_returned(s).tolist()
+    assert got == [True, True, True, True, True, True, True, False, False, False, False, False], got
+
+
+@check("ÖNCE veri yok: analiz boş (sonraki testte önbellek temizliği kontrol edilir)")
+def _():
+    assert an.get_summary_metrics(_a_uid, _sid)["has_data"] is False
+
+
+@check("yükleme: 14 satırın 14'ü girer (çok ürünlü sipariş kaybolmaz), önbellek otomatik temizlenir")
+def _():
+    r = parse_trendyol_file(_F(_XLSX))
+    assert r["success"] and r["row_count"] == 14, r
+    imp = import_to_db(r["data"], _a_uid, store_id=_sid)
+    assert imp["inserted"] == 14 and imp["skipped"] == 0, imp
+    # önbellek temizlenmeden panel yeni veriyi göstermeli (bildirilen hata)
+    assert an.get_summary_metrics(_a_uid, _sid)["has_data"] is True, "önbellek eski (boş) sonucu gösteriyor"
+
+
+@check("aynı dosyayı tekrar yükleme: 0 yeni, 14 atlanır (çift kayıt yok)")
+def _():
+    r = parse_trendyol_file(_F(_XLSX))
+    imp = import_to_db(r["data"], _a_uid, store_id=_sid)
+    assert imp["inserted"] == 0 and imp["skipped"] == 14, imp
+
+
+@check("ÖZET: iptal/iade gelirden çıkar; ciro 3190,50, 11 sipariş, 7 müşteri, 2 tekrar eden")
+def _():
+    m = an.get_summary_metrics(_a_uid, _sid)
+    assert m["total_revenue"] == 3190.5, m["total_revenue"]
+    assert m["total_orders"] == 11, m["total_orders"]
+    assert m["unique_customers"] == 7, m["unique_customers"]
+    assert m["avg_order_value"] == 290.05, m["avg_order_value"]
+    assert m["repeat_customers"] == 2 and m["repeat_rate"] == 28.6, (m["repeat_customers"], m["repeat_rate"])
+    assert m["top_customer_revenue"] == 1250.5, m["top_customer_revenue"]
+
+
+@check("DURUM KPI: ciro 3190,50; 1 iptal + 1 iade (₺1.060) dışlandı; 11 tamamlanan")
+def _():
+    k = an.get_order_status_kpis(_a_uid, _sid)
+    assert k["total_revenue"] == 3190.5 and k["cancelled"] == 1 and k["returned"] == 1, k
+    assert k["excluded_revenue"] == 1060.0 and k["completed"] == 11, k
+
+
+@check("segmentler/LTV/ürün: iptal eden müşteri listede yok; çok ürünlü sipariş tek sipariş")
+def _():
+    seg = an.get_customer_segments(_a_uid, _sid)
+    assert "Elif Şahin" not in set(seg["customer_identifier"]), "iptal eden müşteri hâlâ listede"
+    selin = seg[seg["customer_identifier"] == "Selin Arslan"].iloc[0]
+    assert selin["total_orders"] == 1 and selin["total_revenue"] == 120.0, dict(selin)
+    ltv = an.get_ltv_distribution(_a_uid, _sid)
+    assert ltv.iloc[0]["musteri"] == "Okan Çelik" and ltv.iloc[0]["ltv"] == 1250.5
+    top = an.get_top_products(_a_uid, 10, _sid).set_index("product_name")
+    assert top.loc["Robot Süpürge", "total_revenue"] == 800.0, top.loc["Robot Süpürge"].to_dict()
+
+
+@check("iade analizi: 13 sipariş (11 geçerli + iptal + iade), 1 iade, oran %7,7")
+def _():
+    r = an.get_return_analysis(_a_uid, _sid)
+    assert r["total_orders"] == 13 and r["total_returns"] == 1 and r["return_rate"] == 7.7, r
+    assert r["total_cancelled"] == 1, r   # tamamlanan = 13 - 1 iade - 1 iptal = 11 (panelle aynı)
+
+
+@check("aylık trend ve şehir: iptal ciroya girmez, çok ürünlü sipariş tek sayılır")
+def _():
+    tr = an.get_monthly_trend(_a_uid, _sid).set_index("month_str")
+    assert tr.loc["2026-12", "revenue"] == 970.0 and tr.loc["2026-12", "orders"] == 4, tr.loc["2026-12"].to_dict()
+    ci = an.get_city_distribution(_a_uid, _sid)
+    ank = [c for c in ci["by_city"].to_dict("records") if c["city"] == "Ankara"][0] if ci.get("by_city") is not None and ci.get("has_data") else None
+    if ank:
+        assert ank["siparis"] == 3 and ank["gelir"] == 520.0, ank   # T2001, T2002, T7001(2 satır tek sipariş)
+
+
+@check("sipariş numarasız dosyalar: dosyalar arası çakışma yok, tekrar yükleme çift kayıt açmaz")
+def _():
+    f1 = _TMP / "a.csv"
+    f2 = _TMP / "b.csv"
+    pd.DataFrame([("22.12.2026 10:00", "Deniz Koç", "Mum Seti", 1, "90,00", "Teslim Edildi")],
+                 columns=["Sipariş Tarihi", "Alıcı Adı Soyadı", "Ürün Adı", "Adet", "Tutar", "Durum"]).to_csv(f1, index=False, sep=";", encoding="utf-8-sig")
+    pd.DataFrame([("23.12.2026 11:00", "Deniz Koç", "Havlu Seti", 1, "70,00", "Teslim Edildi")],
+                 columns=["Sipariş Tarihi", "Alıcı Adı Soyadı", "Ürün Adı", "Adet", "Tutar", "Durum"]).to_csv(f2, index=False, sep=";", encoding="utf-8-sig")
+    i1 = import_to_db(parse_trendyol_file(_F(f1))["data"], _a_uid, store_id=_sid)
+    i2 = import_to_db(parse_trendyol_file(_F(f2))["data"], _a_uid, store_id=_sid)
+    assert i1["inserted"] == 1 and i2["inserted"] == 1, (i1, i2)   # eskiden AUTO-0 çakışıp 2. dosya atılıyordu
+    i1b = import_to_db(parse_trendyol_file(_F(f1))["data"], _a_uid, store_id=_sid)
+    assert i1b["inserted"] == 0 and i1b["skipped"] == 1, i1b
+
+
+@check("veri silme: analiz önbelleği temizlenir (eski rakam kalmaz)")
+def _():
+    assert an.get_summary_metrics(_a_uid, _sid)["has_data"] is True
+    d.delete_all_orders(_a_uid, _sid)
+    assert an.get_summary_metrics(_a_uid, _sid)["has_data"] is False, "silinen veri hâlâ görünüyor"
+
+
+@check("iletişim: normal mesaj kaydedilir ve bildirilir")
+def _():
+    from src.contact import submit_contact
+    sent = []
+    ok, msg = submit_contact("Ali Veli", "Mağaza", "ali@example.com", "0555", "Diğer", "Merhaba, bilgi almak istiyorum", sender=lambda t: (sent.append(t) or (True, "")))
+    assert ok and "alındı" in msg and len(sent) == 1
+    c = d.get_connection()
+    row = c.execute("SELECT message, telegram_ok FROM contact_messages WHERE email = ?", ("ali@example.com",)).fetchone()
+    c.close()
+    assert row and row["message"].startswith("Merhaba")
+
+
+@check("iletişim: '<', '&' ve HTML içeren mesaj kaçışlanır (eskiden Telegram reddediyordu)")
+def _():
+    from src.contact import submit_contact
+    sent = []
+    ok, msg = submit_contact("Ayşe", "A&B <Ltd>", "ayse@example.com", "", "Diğer", "Fiyat < 500 TL & kargo? <b>kalın</b>", sender=lambda t: (sent.append(t) or (True, "")))
+    assert ok and sent
+    assert "&lt;" in sent[0] and "&amp;" in sent[0] and "<b>kalın</b>" not in sent[0], sent[0]
+
+
+@check("iletişim: Telegram çökse bile mesaj KAYITLI, müşteri ham hata görmez")
+def _():
+    from src.contact import submit_contact
+    ok, msg = submit_contact("Veli", "", "veli@example.com", "", "Diğer", "Telegram kapalıyken mesaj", sender=lambda t: (False, "TELEGRAM_BOT_TOKEN tanımlı değil"))
+    assert ok and "TELEGRAM" not in msg and "token" not in msg.lower(), msg
+    c = d.get_connection()
+    row = c.execute("SELECT message FROM contact_messages WHERE email = ?", ("veli@example.com",)).fetchone()
+    c.close()
+    assert row, "mesaj veritabanında yok"
+
+
+@check("iletişim: doğrulama ve hız sınırı")
+def _():
+    from src.contact import submit_contact
+    ok, msg = submit_contact("", "", "x@example.com", "", "Diğer", "m", sender=lambda t: (True, ""))
+    assert not ok
+    ok, msg = submit_contact("A", "", "gecersiz", "", "Diğer", "m", sender=lambda t: (True, ""))
+    assert not ok
+    res = [submit_contact("Spam", "", "spam@example.com", "", "Diğer", f"m{i}", sender=lambda t: (True, ""))[0] for i in range(5)]
+    assert res[:3] == [True, True, True] and res[3] is False, res
+
+
 if __name__ == "__main__":
     ok = True
     for name, passed, err in RESULTS:

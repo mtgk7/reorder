@@ -134,7 +134,7 @@ from src.ui_helpers import (
 # _SCHEMA_VER değiştiğinde cache kırılır ve init_db() yeniden çalışır.
 # Yeni tablo/sütun eklendiğinde bu sabiti artır!
 # ─────────────────────────────────────────────────────────────────────────────
-_SCHEMA_VER = "v14"  # users.plan_chosen_at (plan seçimi DB'de tutulur)
+_SCHEMA_VER = "v15"  # contact_messages tablosu
 
 
 @st.cache_resource
@@ -737,34 +737,6 @@ _init_state()
 # Giriş / Kayıt
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _send_telegram(text: str) -> tuple[bool, str]:
-    """Telegram bot üzerinden bildirim gönderir. (ok, hata_mesajı) döner."""
-    import os, requests as _req
-    try:
-        token = os.getenv("TELEGRAM_BOT_TOKEN") or st.secrets.get("TELEGRAM_BOT_TOKEN", "")
-        chat_id = os.getenv("TELEGRAM_CHAT_ID") or st.secrets.get("TELEGRAM_CHAT_ID", "")
-    except Exception:
-        token = os.getenv("TELEGRAM_BOT_TOKEN", "")
-        chat_id = os.getenv("TELEGRAM_CHAT_ID", "")
-    token = (token or "").strip()
-    chat_id = (chat_id or "").strip()
-    if not token:
-        return False, "TELEGRAM_BOT_TOKEN tanımlı değil"
-    if not chat_id:
-        return False, "TELEGRAM_CHAT_ID tanımlı değil"
-    try:
-        r = _req.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"},
-            timeout=8,
-        )
-        if r.ok:
-            return True, ""
-        return False, f"Telegram API hatası: {r.status_code} — {r.text[:200]}"
-    except Exception as e:
-        return False, str(e)
-
-
 @st.dialog("✉️ İletişim")
 def _contact_dialog() -> None:
     st.markdown(
@@ -809,25 +781,12 @@ def _contact_dialog() -> None:
         )
 
     if submitted:
-        if not name.strip() or not email.strip() or not message.strip():
-            st.error("Ad soyad, e-posta ve mesaj alanları zorunludur.")
-        elif "@" not in email or "." not in email.split("@")[-1]:
-            st.error("Geçerli bir e-posta adresi girin.")
+        from src.contact import submit_contact
+        ok, msg_text = submit_contact(name, company, email, phone, subject, message)
+        if ok:
+            st.success(msg_text)
         else:
-            tg_text = (
-                "📬 <b>ReOrder — Yeni İletişim Talebi</b>\n\n"
-                f"👤 <b>Ad Soyad:</b> {name}\n"
-                f"🏪 <b>Mağaza:</b> {company or '—'}\n"
-                f"📧 <b>E-posta:</b> {email}\n"
-                f"📞 <b>Telefon:</b> {phone or '—'}\n"
-                f"📌 <b>Konu:</b> {subject}\n\n"
-                f"💬 <b>Mesaj:</b>\n{message}"
-            )
-            ok, err = _send_telegram(tg_text)
-            if ok:
-                st.success("✅ Mesajınız alındı! En geç 1 iş günü içinde size dönüş yapacağız.")
-            else:
-                st.error(f"⚠️ Bildirim gönderilemedi: {err}")
+            st.error(msg_text)
 
 
 def show_reset_password() -> None:

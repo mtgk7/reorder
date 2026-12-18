@@ -137,7 +137,7 @@ class _PgConnection:
 
 # ─── Bağlantı fabrikası ──────────────────────────────────────────────────────
 
-_DB_PATH = Path(__file__).parent.parent / "data" / "reorder.db"
+_DB_PATH = Path(os.environ.get("REORDER_DB_PATH") or (Path(__file__).parent.parent / "data" / "reorder.db"))
 
 
 class _PooledPgConnection(_PgConnection):
@@ -476,6 +476,21 @@ def _migrate_postgres(cur) -> None:
     cur.execute("UPDATE users SET plan = 'Starter' WHERE plan IS NULL")
     cur.execute("UPDATE users SET plan_period = 'm' WHERE plan_period IS NULL")
 
+    # ── İletişim mesajları (Telegram çökse bile mesaj kaybolmasın) ───────────────
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id          SERIAL PRIMARY KEY,
+            name        TEXT,
+            company     TEXT,
+            email       TEXT,
+            phone       TEXT,
+            subject     TEXT,
+            message     TEXT,
+            telegram_ok BOOLEAN DEFAULT FALSE,
+            created_at  TIMESTAMPTZ DEFAULT NOW()
+        )
+    """)
+
     # ── Şifre Sıfırlama Token'ları ────────────────────────────────────────────
     cur.execute("""
         CREATE TABLE IF NOT EXISTS password_reset_tokens (
@@ -764,6 +779,21 @@ def _migrate_sqlite(cur) -> None:
     except Exception:
         pass
 
+    # ── İletişim mesajları (Telegram çökse bile mesaj kaybolmasın) ───────────────
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            name        TEXT,
+            company     TEXT,
+            email       TEXT,
+            phone       TEXT,
+            subject     TEXT,
+            message     TEXT,
+            telegram_ok INTEGER DEFAULT 0,
+            created_at  TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     # ── Şifre Sıfırlama Token'ları ────────────────────────────────────────────
     cur.execute("""
         CREATE TABLE IF NOT EXISTS password_reset_tokens (
@@ -1003,6 +1033,36 @@ def activate_user_plan(email: str, plan: str, period: str) -> dict | None:
     return {"id": row["id"], "plan": plan, "period": period, "expires_at": new_exp}
 
 
+def save_contact_message(name, company, email, phone, subject, message) -> int | None:
+    """İletişim formu mesajını kaydeder; kayıt id'sini döndürür (başarısızsa None)."""
+    try:
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO contact_messages (name, company, email, phone, subject, message) "
+            "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+            (name, company, email, phone, subject, message),
+        )
+        row = cur.fetchone()
+        new_id = row["id"] if row else cur.lastrowid
+        conn.commit()
+        conn.close()
+        return new_id
+    except Exception as exc:
+        print(f"[CONTACT][db-error] {exc}", flush=True)
+        return None
+
+
+def mark_contact_telegram_ok(msg_id: int) -> None:
+    try:
+        conn = get_connection()
+        conn.execute("UPDATE contact_messages SET telegram_ok = ? WHERE id = ?", (True, msg_id))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
 # ─── Şifre sıfırlama ─────────────────────────────────────────────────────────
 
 def create_reset_token(email: str) -> str | None:
@@ -1148,6 +1208,7 @@ def delete_store(store_id: int, user_id: int) -> None:
     conn.execute("DELETE FROM stores WHERE id = ? AND user_id = ?", (store_id, user_id))
     conn.commit()
     conn.close()
+    _clear_analytics_cache()
 
 
 def save_goals(user_id: int, store_id: int | None, goals: dict) -> None:
@@ -1592,6 +1653,15 @@ def delete_campaign_roi_entry(entry_id: int, user_id: int) -> None:
     conn.close()
 
 
+def _clear_analytics_cache() -> None:
+    """Analizler 30 dk önbellekte tutulur; veri silinince/eklenince eski rakam görünmesin."""
+    try:
+        import streamlit as st
+        st.cache_data.clear()
+    except Exception:
+        pass
+
+
 def delete_all_orders(user_id: int, store_id: int | None = None) -> int:
     """Kullanıcıya (veya mağazaya) ait tüm siparişleri siler; silinen satır sayısını döndürür."""
     conn = get_connection()
@@ -1605,4 +1675,5 @@ def delete_all_orders(user_id: int, store_id: int | None = None) -> int:
     deleted = result.rowcount
     conn.commit()
     conn.close()
+    _clear_analytics_cache()
     return deleted

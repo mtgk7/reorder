@@ -85,15 +85,26 @@ def run() -> None:
             _section(f"Ön İzleme ({len(df):,} satır)")
             st.dataframe(df.head(10), use_container_width=True, hide_index=True)
 
+            _file_key = (getattr(uploaded, "name", ""), getattr(uploaded, "size", 0), store_id)
             if st.button("✅ Veritabanına Aktar", type="primary"):
                 with st.spinner("Aktarılıyor…"):
                     imp = import_to_db(df, user["id"], store_id=store_id)
-                _skipped_txt = f" ({imp['skipped']:,} tekrar atlandı.)" if imp['skipped'] else ""
+                # Sonuç oturumda tutulur: "Analizlere Git" düğmesi bu bloğun DIŞINDA olmalı
+                # (iç içe düğme, tıklanınca üst düğme sıfırlandığı için hiçbir şey yapmıyordu).
+                st.session_state["_file_import_done"] = {"key": _file_key, "imp": imp}
+
+            _done = st.session_state.get("_file_import_done")
+            if _done and _done["key"] == _file_key:
+                imp = _done["imp"]
+                _skipped_txt = (
+                    f" ({imp['skipped']:,} satır zaten yüklü olduğu için atlandı.)" if imp["skipped"] else ""
+                )
                 st.markdown(
-                    f'<div class="success-box">✅ <b>{imp["inserted"]:,} yeni sipariş</b> aktarıldı.{_skipped_txt}</div>',
+                    f'<div class="success-box">✅ <b>{imp["inserted"]:,} yeni sipariş satırı</b> aktarıldı.{_skipped_txt}</div>',
                     unsafe_allow_html=True,
                 )
-                if st.button("📊 Analizlere Git"):
+                if st.button("📊 Analizlere Git", key="go_dashboard_after_import"):
+                    st.session_state.pop("_file_import_done", None)
                     _go("dashboard")
 
     with tab_api:

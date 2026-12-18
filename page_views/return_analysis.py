@@ -48,7 +48,7 @@ def run() -> None:
         oran_color = "#EF4444" if ret_rate > 10 else ("#F59E0B" if ret_rate > 5 else "#10B981")
         _kpi("İade Oranı", f"%{ret_rate}", sub=("Yüksek ⚠️" if ret_rate > 10 else "Normal"), icon="📊")
     with c4:
-        _kpi("Tamamlanan Sipariş", f"{total - ret_cnt:,}", icon="✅")
+        _kpi("Tamamlanan Sipariş", f"{total - ret_cnt - result.get('total_cancelled', 0):,}", icon="✅")
 
     if ret_rate > 10:
         st.markdown(

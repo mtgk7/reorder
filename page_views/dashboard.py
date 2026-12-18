@@ -209,6 +209,14 @@ def run() -> None:
             delta_color="normal" if kpis["completed"] > 0 else "off",
         )
 
+    _ex = kpis.get("cancelled", 0) + kpis.get("returned", 0)
+    if _ex:
+        st.caption(
+            f"ℹ️ {kpis.get('cancelled', 0):,} iptal ve {kpis.get('returned', 0):,} iade sipariş "
+            f"(₺{kpis.get('excluded_revenue', 0):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            + ") ciro, müşteri ve analizlere dahil edilmedi."
+        )
+
     st.markdown("&nbsp;")
 
     chart_col1, chart_col2 = st.columns(2, gap="medium")
