@@ -967,7 +967,19 @@ body,html{overflow-x:hidden;}
 [data-testid="stTextInput"] > div > div,
 [data-testid="stTextInput"] > div > div > div{background:transparent !important;}
 [data-testid="stTextInput"] input{background:transparent !important;color:#fff !important;font-size:.89rem !important;-webkit-text-fill-color:#fff !important;}
-[data-testid="stTextInput"] input::placeholder{color:rgba(255,255,255,.2) !important;-webkit-text-fill-color:rgba(255,255,255,.2) !important;}
+[data-testid="stTextInput"] input{color-scheme:dark !important;caret-color:#F28500 !important;}
+[data-testid="stTextInput"] input::placeholder{color:rgba(255,255,255,.45) !important;-webkit-text-fill-color:rgba(255,255,255,.45) !important;}
+/* Tarayıcı otomatik doldurması açık renk zemin getirir; beyaz yazı görünmez olmasın */
+[data-testid="stTextInput"] input:-webkit-autofill,
+[data-testid="stTextInput"] input:-webkit-autofill:hover,
+[data-testid="stTextInput"] input:-webkit-autofill:focus,
+[data-testid="stTextInput"] input:-webkit-autofill:active{
+    -webkit-text-fill-color:#fff !important;caret-color:#F28500 !important;
+    -webkit-box-shadow:0 0 0 1000px #17233d inset !important;box-shadow:0 0 0 1000px #17233d inset !important;
+    transition:background-color 99999s ease-in-out 0s !important;
+}
+/* "Press Enter to submit form" ibaresi yazılan e-postanın üstüne biniyordu */
+[data-testid="InputInstructions"]{display:none !important;}
 [data-testid="stTextInput"] button{background:transparent !important;border:none !important;}
 [data-testid="stTextInput"] button svg,[data-testid="stTextInput"] button svg *{fill:rgba(255,255,255,.38) !important;}
 /* Submit button */
