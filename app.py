@@ -2438,6 +2438,10 @@ def show_sidebar() -> None:
             ("📧", "Kampanyalar",         "campaigns"),
             ("⚙️", "Ayarlar",            "settings"),
         ]
+        # Yönetici sayfası yalnızca ADMIN_EMAILS'teki hesaba görünür (sayfa kendi içinde de kontrol eder)
+        from page_views.admin import is_admin as _is_admin
+        if _is_admin(user):
+            pages.append(("🛠️", "Yönetici", "admin"))
 
         def _nav_active_html(icon: str, label: str) -> str:
             return f"""<div style="
@@ -2539,6 +2543,8 @@ def main() -> None:
         from page_views.reviews import run as _run; _run()
     elif page == "settings":
         from page_views.settings import run as _run; _run()
+    elif page == "admin":
+        from page_views.admin import run as _run; _run()
     # ── v10 Yeni Sayfalar ──────────────────────────────────────────────────
     elif page == "stock_alerts":
         from page_views.stock_alerts import run as _run; _run()
