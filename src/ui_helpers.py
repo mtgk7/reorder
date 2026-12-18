@@ -59,10 +59,21 @@ _PLAN_BADGE_COLOR = {"Starter": "#6B7280", "Pro": "#F27A1A", "Enterprise": "#8B5
 _PLAN_UPGRADE     = {"Starter": "Pro", "Pro": "Enterprise", "Enterprise": None}
 
 _PLAN_PRICES = {
-    "m": {"Starter": (499, "/ay"), "Pro": (999, "/ay"), "Enterprise": (1599, "/ay")},
-    "q": {"Starter": (1347, "/3 ay"), "Pro": (2697, "/3 ay"), "Enterprise": (4317, "/3 ay")},
-    "y": {"Starter": (4910, "/yıl"), "Pro": (9830, "/yıl"), "Enterprise": (15730, "/yıl")},
+    "m": {"Starter": (500, "/ay"), "Pro": (999, "/ay"), "Enterprise": (1599, "/ay")},
+    "q": {"Starter": (1350, "/3 ay"), "Pro": (2697, "/3 ay"), "Enterprise": (4317, "/3 ay")},
+    "y": {"Starter": (4920, "/yıl"), "Pro": (9830, "/yıl"), "Enterprise": (15730, "/yıl")},
 }
+# Shopier ürün sayfası bağlantıları: (plan, dönem) -> URL. Boşsa ödeme düğmesi çıkmaz.
+# Yalnızca https://www.shopier.com/ ile başlayan bağlantılar kabul edilir.
+_SHOPIER_RAW = {
+    ("Starter", "m"):    "https://www.shopier.com/reorderpanel/54411536",
+    ("Starter", "q"):    "https://www.shopier.com/reorderpanel/54411682",
+    ("Pro", "m"):        "https://www.shopier.com/reorderpanel/54411562",
+    ("Pro", "q"):        "https://www.shopier.com/reorderpanel/54411690",
+    ("Enterprise", "m"): "https://www.shopier.com/reorderpanel/54411599",
+    ("Enterprise", "q"): "https://www.shopier.com/reorderpanel/54411704",
+}
+_SHOPIER_LINKS = {k: v for k, v in _SHOPIER_RAW.items() if v.startswith("https://www.shopier.com/")}
 _PLAN_FEATURES = {
     "Starter":    ["1 Mağaza", "Dashboard & KPI", "Cohort Analizi", "PDF Rapor", "Temel E-posta Desteği"],
     "Pro":        ["3 Mağaza", "Dashboard & KPI", "Cohort + RFM", "PDF Rapor", "E-posta Kampanya", "Öncelikli Destek"],

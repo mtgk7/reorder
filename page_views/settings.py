@@ -89,7 +89,7 @@ def run() -> None:
             <span style="background:{_badge_col2};color:#fff;padding:6px 18px;border-radius:999px;font-weight:700;font-size:1rem;letter-spacing:.06em;">
                 {_cur_plan.upper()}
             </span>
-            <span style="color:#9CA3AF;font-size:.85rem;">{'Yıllık' if _cur_period == 'y' else 'Aylık'} ödeme</span>
+            <span style="color:#9CA3AF;font-size:.85rem;">{ {'y': 'Yıllık', 'q': '3 Aylık'}.get(_cur_period, 'Aylık') } ödeme</span>
             </div>""",
             unsafe_allow_html=True,
         )
@@ -97,12 +97,14 @@ def run() -> None:
         if _upgrade_plan:
             st.markdown(f"**{_upgrade_plan}** planına yükselterek daha fazla özelliğe erişin.")
             if st.button(f"⬆️ {_upgrade_plan} Planına Geç", use_container_width=True, type="primary"):
-                _up_price, _up_unit = _PLAN_PRICES.get(_cur_period, _PLAN_PRICES["m"]).get(_upgrade_plan, (0, "/ay"))
+                # Shopier'de yalnızca aylık ve 3 aylık ürün var; eski yıllık kayıtlar aylığa düşer
+                _up_period = _cur_period if _cur_period in ("m", "q") else "m"
+                _up_price, _up_unit = _PLAN_PRICES[_up_period].get(_upgrade_plan, (0, "/ay"))
                 st.session_state.selected_plan = {
                     "name": _upgrade_plan,
                     "price": _up_price,
                     "unit": _up_unit,
-                    "period": _cur_period,
+                    "period": _up_period,
                 }
                 st.session_state.new_user = True
                 st.rerun()

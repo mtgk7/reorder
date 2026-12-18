@@ -124,7 +124,7 @@ from src.analytics import (
     get_segment_recommendations,
 )
 from src.ui_helpers import (
-    _PLAN_LIMITS, _PLAN_BADGE_COLOR, _PLAN_UPGRADE, _PLAN_PRICES, _PLAN_FEATURES,
+    _PLAN_LIMITS, _PLAN_BADGE_COLOR, _PLAN_UPGRADE, _PLAN_PRICES, _PLAN_FEATURES, _SHOPIER_LINKS,
     _ONBOARDING_BG, _plan_limits, _plan_gate, _fmt_tl, _kpi, _header, _section, _go,
     MARKETPLACES, marketplace_label, marketplace_icon,
 )
@@ -1576,12 +1576,11 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;bac
   <div class="period-toggle">
     <button class="pt on" onclick="sp('m',this)">Ayl&#305;k</button>
     <button class="pt" onclick="sp('q',this)">3 Ayl&#305;k <span class="sb">&minus;10%</span></button>
-    <button class="pt" onclick="sp('y',this)">Y&#305;ll&#305;k <span class="sb">&minus;18%</span></button>
   </div>
   <div class="plans">
     <div class="plan">
       <div class="pn">Starter</div>
-      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="sm">499</span><span class="pv" id="sq">1.347</span><span class="pv" id="sy">4.910</span></span></div>
+      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="sm">500</span><span class="pv" id="sq">1.350</span><span class="pv" id="sy">4.920</span></span></div>
       <div class="pper" id="sp-pper">/ay</div><div class="pnote" id="sn">ayl&#305;k faturaland&#305;rma</div>
       <div class="psave h" id="ss">&#8212;</div><div class="pd"></div>
       <div class="pf"><div class="pok">&#10003;</div>1 Ma&#287;aza</div>
@@ -1624,7 +1623,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;bac
   </div>
 </div>
 <script>
-var saves={q:{s:172,p:222,e:197},y:{s:1489,p:1488,e:2988}};
+var saves={q:{s:150,p:300,e:480}};
 function sp(period,btn){
   document.querySelectorAll('.pt').forEach(function(b){b.classList.remove('on');});
   btn.classList.add('on');
@@ -1916,7 +1915,7 @@ function goRegister(){
     <!-- Starter -->
     <div style="background:#fff;border:1.5px solid #e8edf5;border-radius:14px;padding:1.1rem;margin-bottom:.6rem;box-shadow:0 1px 4px rgba(0,0,0,.04);">
       <div style="font-size:.62rem;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem;">Starter</div>
-      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#0f1a35;line-height:1;">499</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
+      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#0f1a35;line-height:1;">500</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
       <div style="height:1px;background:#f0f2f7;margin:.65rem 0;"></div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 1 Mağaza</div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ Dashboard & KPI</div>
@@ -2094,10 +2093,10 @@ def show_plan_selection() -> None:
     )
 
     period = st.session_state.plan_period
-    period_labels = {"m": "Aylık", "q": "3 Aylık  −10%", "y": "Yıllık  −18%"}
+    period_labels = {"m": "Aylık", "q": "3 Aylık  −10%"}
     period_note = {"m": "aylık faturalandırma", "q": "3 aylık toplam fiyat", "y": "yıllık toplam fiyat"}
 
-    _, tc1, tc2, tc3, _ = st.columns([2, 1.5, 1.5, 1.5, 2])
+    _, tc1, tc2, _ = st.columns([2.5, 1.5, 1.5, 2.5])
     with tc1:
         st.markdown('<div class="period-btn">', unsafe_allow_html=True)
         if st.button("Aylık", use_container_width=True,
@@ -2109,12 +2108,6 @@ def show_plan_selection() -> None:
         if st.button("3 Aylık −10%", use_container_width=True,
                      type="primary" if period == "q" else "secondary", key="pb_q"):
             st.session_state.plan_period = "q"; st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
-    with tc3:
-        st.markdown('<div class="period-btn">', unsafe_allow_html=True)
-        if st.button("Yıllık −18%", use_container_width=True,
-                     type="primary" if period == "y" else "secondary", key="pb_y"):
-            st.session_state.plan_period = "y"; st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown("<div style='height:.6rem'></div>", unsafe_allow_html=True)
@@ -2159,16 +2152,20 @@ def show_plan_selection() -> None:
 
 
 def show_payment() -> None:
-    """Ödeme formu ekranı."""
+    """Shopier ödeme yönlendirme ekranı (manuel onay)."""
     st.markdown(_ONBOARDING_BG + _ONBOARDING_CSS, unsafe_allow_html=True)
+    import html as _html
     plan = st.session_state.selected_plan or {}
     plan_name = plan.get("name", "")
     price = plan.get("price", 0)
     unit = plan.get("unit", "/ay")
+    period = plan.get("period", "m")
+    email = str(st.session_state.user.get("email", ""))
+    link = _SHOPIER_LINKS.get((plan_name, period), "")
 
     st.markdown(
-        '<div class="ob-head"><h1>💳 Ödeme Bilgileri</h1>'
-        '<p>Kartınızı güvenli biçimde kaydedin ve planınızı aktifleştirin.</p></div>',
+        '<div class="ob-head"><h1>💳 Ödeme</h1>'
+        "<p>Ödemeniz Shopier'in güvenli ödeme sayfasında alınır.</p></div>",
         unsafe_allow_html=True,
     )
 
@@ -2176,68 +2173,46 @@ def show_payment() -> None:
     with col_main:
         st.markdown(
             f'<div class="pay-summary">'
-            f'<div class="pay-summary-name">📦 {plan_name} Planı</div>'
+            f'<div class="pay-summary-name">📦 {_html.escape(plan_name)} Planı</div>'
             f'<div class="pay-summary-price">₺{price:,}<span style="font-size:.85rem;color:rgba(255,255,255,.5)">{unit}</span></div>'
             f'</div>',
             unsafe_allow_html=True,
         )
-
-        st.markdown(
-            '<div class="pay-card-vis">'
-            '<div class="pay-card-chip"></div>'
-            '<div class="pay-card-number">•••• •••• •••• ••••</div>'
-            '<div class="pay-card-footer"><span>KART SAHİBİ</span><span>AA/YY</span></div>'
-            '</div>',
-            unsafe_allow_html=True,
+        st.info(
+            "**Önemli:** Shopier'de ödeme yaparken, ReOrder hesabınızla **aynı e-posta adresini** "
+            "kullanın. Planınız bu e-postayla eşleştirilip aktifleştirilir:"
         )
+        st.code(email, language=None)
 
-        with st.form("payment_form"):
-            cardholder = st.text_input("Kart Sahibinin Adı", placeholder="Ad Soyad")
-            card_no = st.text_input("Kart Numarası", placeholder="0000 0000 0000 0000", max_chars=19)
-            col_exp, col_cvv = st.columns(2)
-            with col_exp:
-                expiry = st.text_input("Son Kullanma Tarihi", placeholder="AA/YY", max_chars=5)
-            with col_cvv:
-                cvv = st.text_input("CVV", placeholder="•••", max_chars=4, type="password")
-
-            submitted = st.form_submit_button(
-                f"🔒  ₺{price:,}{unit} Öde ve Başla",
-                use_container_width=True,
+        if link:
+            st.link_button(
+                f"🔒  Shopier'de ₺{price:,}{unit} Öde",
+                link, use_container_width=True, type="primary",
             )
+            st.caption(
+                "Ödeme sonrası planınız onaylanınca aktifleşir (genellikle kısa sürede). "
+                "Sorun olursa bizimle iletişime geçin."
+            )
+        else:
+            st.warning("Bu paket için ödeme bağlantısı henüz hazır değil. Lütfen bizimle iletişime geçin.")
 
-        if submitted:
-            if not all([cardholder.strip(), card_no.strip(), expiry.strip(), cvv.strip()]):
-                st.error("Lütfen tüm kart bilgilerini doldurun.")
-            else:
-                # Kart ödeme altyapısı (Paycell) henüz entegre değil — bu formun
-                # arkasında gerçek bir ödeme işlemi yok. Kart bilgisi ne olursa
-                # olsun burada plan AKTİFLEŞTİRİLMEZ; aksi halde herkes sahte
-                # kart bilgisiyle ücretli plan alabilir. Kullanıcı Starter
-                # (varsayılan plan) ile devam eder, talebi not edilir.
-                print(
-                    f"[PLAN_REQUEST] user_id={st.session_state.user['id']} "
-                    f"email={st.session_state.user.get('email')} "
-                    f"requested_plan={plan_name} period={st.session_state.get('plan_period', 'm')}",
-                    flush=True,
-                )
-                st.session_state.new_user = False
-                st.session_state.selected_plan = None
-                st.info(
-                    f"📝 {plan_name} planı talebiniz alındı. Online kart ödeme sistemimiz şu anda "
-                    "entegrasyon aşamasında — kartınızdan hiçbir ücret alınmadı. Planınızı aktifleştirmek "
-                    "için lütfen bizimle iletişime geçin, size yardımcı olalım."
-                )
-                if st.button("✉️  Bizimle İletişime Geçin", use_container_width=True, key="payment_contact"):
-                    _contact_dialog()
-                if st.button("Starter ile devam et →", use_container_width=True, key="continue_starter"):
-                    st.rerun()
-
+        if st.button("✉️  Bizimle İletişime Geçin", use_container_width=True, key="payment_contact"):
+            _contact_dialog()
+        if st.button("Starter ile devam et →", use_container_width=True, key="continue_starter"):
+            print(
+                f"[PLAN_REQUEST] user_id={st.session_state.user['id']} "
+                f"email={email} requested_plan={plan_name} period={period}",
+                flush=True,
+            )
+            st.session_state.new_user = False
+            st.session_state.selected_plan = None
+            st.rerun()
         if st.button("← Plan Değiştir", key="back_to_plans"):
             st.session_state.selected_plan = None
             st.rerun()
 
         st.markdown(
-            '<div class="pay-secure">🔒 256-bit SSL şifreli · Kart bilgileriniz güvende</div>',
+            '<div class="pay-secure">🔒 Ödeme Shopier üzerinden güvenle alınır · Kart bilginiz bizde tutulmaz</div>',
             unsafe_allow_html=True,
         )
 
