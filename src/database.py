@@ -490,6 +490,7 @@ def _migrate_postgres(cur) -> None:
             created_at  TIMESTAMPTZ DEFAULT NOW()
         )
     """)
+    cur.execute("ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS handled BOOLEAN DEFAULT FALSE")
 
     # ── Şifre Sıfırlama Token'ları ────────────────────────────────────────────
     cur.execute("""
@@ -793,6 +794,10 @@ def _migrate_sqlite(cur) -> None:
             created_at  TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    try:
+        cur.execute("ALTER TABLE contact_messages ADD COLUMN handled INTEGER DEFAULT 0")
+    except Exception:
+        pass
 
     # ── Şifre Sıfırlama Token'ları ────────────────────────────────────────────
     cur.execute("""
@@ -1051,6 +1056,43 @@ def save_contact_message(name, company, email, phone, subject, message) -> int |
     except Exception as exc:
         print(f"[CONTACT][db-error] {exc}", flush=True)
         return None
+
+
+def load_contact_messages(only_open: bool = False, limit: int = 100) -> list[dict]:
+    """İletişim mesajları, en yeni önce. only_open=True: yalnızca yanıtlanmamışlar."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id, name, company, email, phone, subject, message, telegram_ok, handled, created_at "
+            "FROM contact_messages ORDER BY id DESC LIMIT ?",
+            (max(limit, 1) * (5 if only_open else 1),),
+        ).fetchall()
+    finally:
+        conn.close()
+    msgs = [dict(r) for r in rows]
+    if only_open:
+        msgs = [m for m in msgs if not m.get("handled")]   # NULL/0/False hepsi 'açık'
+    return msgs[:limit]
+
+
+def count_open_contact_messages() -> int:
+    conn = get_connection()
+    try:
+        r = conn.execute(
+            "SELECT COUNT(*) AS n FROM contact_messages WHERE handled IS NULL OR handled = ?", (False,)
+        ).fetchone()
+        return int(r["n"])
+    except Exception:
+        return 0
+    finally:
+        conn.close()
+
+
+def set_contact_handled(msg_id: int, handled: bool = True) -> None:
+    conn = get_connection()
+    conn.execute("UPDATE contact_messages SET handled = ? WHERE id = ?", (handled, msg_id))
+    conn.commit()
+    conn.close()
 
 
 def mark_contact_telegram_ok(msg_id: int) -> None:

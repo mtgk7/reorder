@@ -12,7 +12,10 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
-from src.database import activate_user_plan, get_connection, parse_expiry
+from src.database import (
+    activate_user_plan, count_open_contact_messages, get_connection, load_contact_messages,
+    parse_expiry, set_contact_handled,
+)
 from src.ui_helpers import _PLAN_PRICES, _header, _section
 
 _PLAN_LABEL = {"Starter": "Starter", "Pro": "Pro", "Enterprise": "Enterprise"}
@@ -66,8 +69,59 @@ def run() -> None:
         st.error("Bu sayfaya erişim yetkiniz yok.")
         return
 
-    _header("🛠️", "Yönetici", "Ödemesi alınan müşterinin planını aktifleştirin")
+    _header("🛠️", "Yönetici", "Plan aktifleştirme ve iletişim mesajları")
+    try:
+        open_n = count_open_contact_messages()
+    except Exception:
+        open_n = 0
+    # st.tabs yerine radio: butona basıp sayfa yenilenince seçili bölüm kaybolmasın
+    labels = {"plan": "✅ Plan Aktifleştir", "msg": f"✉️ İletişim Mesajları ({open_n} yeni)"}
+    view = st.radio("Bölüm", list(labels), format_func=labels.get, horizontal=True,
+                    label_visibility="collapsed", key="adm_view")
+    st.markdown("---")
+    if view == "plan":
+        _tab_plan(user)
+    else:
+        _tab_messages()
 
+
+def _tab_messages() -> None:
+    from urllib.parse import quote
+    only_open = st.toggle("Yalnızca yanıtlanmamışlar", value=True, key="adm_only_open")
+    try:
+        msgs = load_contact_messages(only_open=only_open, limit=100)
+    except Exception as exc:  # noqa: BLE001
+        st.error("Mesajlar yüklenemedi.")
+        print(f"[ADMIN][contact-load-error] {exc}", flush=True)
+        return
+    if not msgs:
+        st.info("Gösterilecek mesaj yok. 🎉" if only_open else "Henüz mesaj yok.")
+        return
+    for m in msgs:
+        done = bool(m.get("handled"))
+        when = str(m.get("created_at") or "")[:16]
+        title = f"{'✅' if done else '🔴'} {when} · {m.get('name') or '—'} · {m.get('subject') or '—'}"
+        with st.expander(title, expanded=not done and len(msgs) <= 3):
+            st.text(f"E-posta : {m.get('email') or '—'}")
+            st.text(f"Telefon : {m.get('phone') or '—'}")
+            st.text(f"Mağaza  : {m.get('company') or '—'}")
+            st.text_area("Mesaj", value=m.get("message") or "", height=140, disabled=True, key=f"adm_msg_{m['id']}")
+            c1, c2 = st.columns(2)
+            with c1:
+                subj = quote("Re: " + str(m.get("subject") or "ReOrder"))
+                st.link_button("✉️ E-postayla yanıtla", f"mailto:{quote(str(m.get('email') or ''), safe='@')}?subject={subj}",
+                               use_container_width=True)
+            with c2:
+                if done:
+                    if st.button("↩️ Yanıtlanmadı olarak işaretle", key=f"adm_re_{m['id']}", use_container_width=True):
+                        set_contact_handled(m["id"], False)
+                        st.rerun()
+                elif st.button("✅ Yanıtlandı", key=f"adm_ok_{m['id']}", use_container_width=True, type="primary"):
+                    set_contact_handled(m["id"], True)
+                    st.rerun()
+
+
+def _tab_plan(user) -> None:
     st.markdown(
         "**1.** Shopier'de ödemenin tamamlandığını görün → **2.** Müşteriyi bulun → "
         "**3.** Aldığı planı seçip düğmeye basın."

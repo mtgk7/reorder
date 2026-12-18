@@ -42,6 +42,12 @@ _WHITE    = (255, 255, 255)
 # ─────────────────────────────────────────────────────────────────────────────
 # Türkçe → ASCII dönüştürücü (PDF font uyumluluğu)
 # ─────────────────────────────────────────────────────────────────────────────
+def _money(value, decimals: int = 0) -> str:
+    """Tutarı Türkçe biçimde yazar: 3190.5 -> 'TL3.190' / 'TL3.190,50'."""
+    s = f"{float(value):,.{decimals}f}"
+    return "TL" + s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def _tr(text: str) -> str:
     """Türkçe ve latin-1 dışı karakterleri ASCII karşılıklarına çevirir."""
     s = str(text)
@@ -81,6 +87,9 @@ class _ReOrderPDF(FPDF):
         self.set_xy(155, 4.5)
         self.cell(w=40, h=8, text=self.store_name[:14], align="R")
         self.set_text_color(0, 0, 0)
+        # İmleci üst kenar boşluğuna al: aksi halde içerik turuncu başlık bandının
+        # üstüne biniyor ve başlık yazısı (ReOrder / rapor adı / mağaza) görünmüyordu.
+        self.set_y(self.t_margin)
 
     # ── Altbilgi ───────────────────────────────────────────────────────────────
     def footer(self) -> None:
@@ -172,7 +181,8 @@ def _chart_trend(trend: pd.DataFrame) -> bytes:
     ax2.set_ylabel("Siparis", fontsize=8, color="#3B82F6")
     ax1.tick_params(axis="y", labelcolor="#F27A1A", labelsize=7)
     ax2.tick_params(axis="y", labelcolor="#3B82F6", labelsize=7)
-    ax1.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v/1000:.0f}k" if v >= 1000 else str(int(v))))
+    ax2.yaxis.set_major_locator(plt.MaxNLocator(integer=True))   # sipariş sayısı tam sayı
+    ax1.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{int(v):,}".replace(",", ".")))
 
     handles = [
         mpatches.Patch(color="#F27A1A", alpha=0.80, label="Gelir (TL)"),
@@ -247,13 +257,13 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
     y0 = pdf.get_y()
     pdf.kpi_box("Toplam Siparis",       f"{metrics['total_orders']:,}",                M,              y0, W)
     pdf.kpi_box("Benzersiz Musteri",    f"{metrics['unique_customers']:,}",             M + W + GAP,   y0, W)
-    pdf.kpi_box("Toplam Gelir",         f"TL{metrics['total_revenue']:,.0f}",           M + 2*(W+GAP), y0, W)
-    pdf.kpi_box("Ort. Siparis Degeri",  f"TL{metrics['avg_order_value']:,.0f}",         M + 3*(W+GAP), y0, W)
+    pdf.kpi_box("Toplam Gelir",         _money(metrics["total_revenue"]),           M + 2*(W+GAP), y0, W)
+    pdf.kpi_box("Ort. Siparis Degeri",  _money(metrics["avg_order_value"]),         M + 3*(W+GAP), y0, W)
 
     # KPI — Satır 2
     y1 = y0 + 20
-    pdf.kpi_box("Tekrar Orani",         f"%{metrics['repeat_rate']}",                  M,              y1, W)
-    pdf.kpi_box("Ortalama LTV",         f"TL{metrics['avg_ltv']:,.0f}",                M + W + GAP,   y1, W)
+    pdf.kpi_box("Tekrar Orani",         f"%{metrics['repeat_rate']}".replace(".", ","),                  M,              y1, W)
+    pdf.kpi_box("Ortalama LTV",         _money(metrics["avg_ltv"]),                M + W + GAP,   y1, W)
     pdf.kpi_box("Tekrar Eden Musteri",  f"{metrics['repeat_customers']:,}",             M + 2*(W+GAP), y1, W)
 
     pdf.set_xy(M, y1 + 20)
@@ -275,7 +285,7 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
         for i, (_, row) in enumerate(trend.sort_values("month_str", ascending=False).head(12).iterrows()):
             pdf.table_row(
                 [row["month_str"], str(int(row["orders"])),
-                 f"TL{row['revenue']:,.0f}", str(int(row["unique_customers"]))],
+                 _money(row["revenue"]), str(int(row["unique_customers"]))],
                 widths, i,
             )
 
@@ -385,7 +395,7 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
             pdf.set_font("Helvetica", size=7)
             pdf.cell(44, 5.5, _tr(str(row["segment"])), fill=True)
             pdf.cell(17, 5.5, str(int(row["musteri"])), fill=True, align="C")
-            pdf.cell(24, 5.5, f"TL{row['gelir']:,.0f}", fill=True, align="R")
+            pdf.cell(24, 5.5, _money(row["gelir"]), fill=True, align="R")
             pdf.ln()
 
         pdf.set_xy(M, y_tbl + 52)
@@ -399,7 +409,7 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
         pdf.table_header(cols2)
         for i, row in top10.iterrows():
             pdf.table_row(
-                [str(i + 1), _tr(str(row["musteri"])[:45]), f"TL{row['ltv']:,.2f}"],
+                [str(i + 1), _tr(str(row["musteri"])[:45]), _money(row["ltv"], 2)],
                 widths2, i,
             )
 

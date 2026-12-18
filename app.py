@@ -134,7 +134,7 @@ from src.ui_helpers import (
 # _SCHEMA_VER değiştiğinde cache kırılır ve init_db() yeniden çalışır.
 # Yeni tablo/sütun eklendiğinde bu sabiti artır!
 # ─────────────────────────────────────────────────────────────────────────────
-_SCHEMA_VER = "v15"  # contact_messages tablosu
+_SCHEMA_VER = "v16"  # contact_messages.handled (yönetici mesaj takibi)
 
 
 @st.cache_resource
@@ -761,10 +761,11 @@ def _contact_dialog() -> None:
         """,
         unsafe_allow_html=True,
     )
+    _u = st.session_state.get("user") or {}
     with st.form("contact_form", border=False):
         name    = st.text_input("Ad Soyad", placeholder="Ahmet Yılmaz")
-        company = st.text_input("Mağaza / Şirket Adı", placeholder="Mağazanızın adı")
-        email   = st.text_input("E-posta", placeholder="ahmet@magaza.com")
+        company = st.text_input("Mağaza / Şirket Adı", value=_u.get("store_name", "") or "", placeholder="Mağazanızın adı")
+        email   = st.text_input("E-posta", value=_u.get("email", "") or "", placeholder="ahmet@magaza.com")
         phone   = st.text_input("Telefon", placeholder="05XX XXX XX XX")
         subject = st.selectbox(
             "Konu",
@@ -2482,6 +2483,8 @@ def show_sidebar() -> None:
                     st.button(f"{_i}  {_l}", key=f"nav_{prev_active_key}", use_container_width=True)
 
         st.markdown("---")
+        if st.button("✉️  Bize Ulaşın", use_container_width=True, key="sidebar_contact_btn"):
+            _contact_dialog()
         if st.button("🚪  Çıkış Yap", use_container_width=True, key="logout_btn"):
             # Oturum token'ını sil ve URL parametresini temizle
             tok = st.query_params.get("_rt")

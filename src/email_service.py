@@ -7,6 +7,7 @@ satıcı listeyi kendi kanallarından (WhatsApp, Trendyol mesajlaşma vb.) kulla
 """
 from __future__ import annotations
 
+import html as _html
 import smtplib
 import socket
 import ssl
@@ -117,7 +118,8 @@ class SMTPConfig:
 
 
 def save_smtp_settings(user_id: int, config: SMTPConfig) -> None:
-    """SMTP ayarlarını user_settings tablosuna kaydeder."""
+    """SMTP ayarlarını user_settings tablosuna kaydeder (şifre CREDENTIALS_KEY ile şifrelenir)."""
+    from src.credentials_crypto import enc
     conn = get_connection()
     conn.execute(
         """
@@ -134,7 +136,7 @@ def save_smtp_settings(user_id: int, config: SMTPConfig) -> None:
             smtp_from_name  = excluded.smtp_from_name
         """,
         (user_id, config.host, config.port, config.user,
-         config.password, config.from_email, config.from_name),
+         enc(config.password), config.from_email, config.from_name),
     )
     conn.commit()
     conn.close()
@@ -154,11 +156,12 @@ def load_smtp_settings(user_id: int) -> Optional[SMTPConfig]:
     if not row or not row["smtp_host"]:
         return None
 
+    from src.credentials_crypto import dec
     return SMTPConfig(
         host=row["smtp_host"],
         port=int(row["smtp_port"] or 587),
         user=row["smtp_user"] or "",
-        password=row["smtp_pass"] or "",
+        password=dec(row["smtp_pass"]) or "",
         from_email=row["smtp_from_email"] or "",
         from_name=row["smtp_from_name"] or "ReOrder",
     )
@@ -260,6 +263,18 @@ def _send_smtp(config: SMTPConfig, to_email: str, msg: MIMEMultipart) -> None:
             srv.sendmail(config.from_email, to_email, msg.as_string())
 
 
+def _friendly_smtp_error(exc: Exception) -> str:
+    """Ham SMTP/ağ hatası yerine müşterinin anlayacağı mesaj."""
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return "Kullanıcı adı veya şifre hatalı. Gmail için normal şifre yerine Uygulama Şifresi gerekir."
+    if isinstance(exc, (smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected,
+                        ConnectionError, TimeoutError, socket.timeout, socket.gaierror)):
+        return "Mail sunucusuna bağlanılamadı. Sunucu adresi, port ve şifrenizi kontrol edin."
+    if isinstance(exc, ssl.SSLError):
+        return "Güvenli bağlantı (TLS) kurulamadı. Port ayarını kontrol edin (587 veya 465)."
+    return f"Hata: {exc}"
+
+
 def send_test_email(config: SMTPConfig, to_email: str) -> dict:
     """SMTP ayarlarını doğrulamak için test e-postası gönderir."""
     try:
@@ -289,7 +304,7 @@ def send_test_email(config: SMTPConfig, to_email: str) -> dict:
         _send_smtp(config, to_email, msg)
         return {"success": True, "message": "✅ Test e-postası başarıyla gönderildi!"}
     except Exception as exc:
-        return {"success": False, "message": f"❌ Hata: {exc}"}
+        return {"success": False, "message": f"❌ {_friendly_smtp_error(exc)}"}
 
 
 def _campaign_html(
@@ -303,6 +318,8 @@ def _campaign_html(
     tmpl = SEGMENT_TEMPLATES.get(segment, {})
     color = tmpl.get("color", "#F27A1A")
     emoji = tmpl.get("emoji", "📧")
+    e = _html.escape                      # müşteri/mağaza adları e-posta HTML'ine kaçışsız girmesin
+    store_name_h, segment_h = e(str(store_name)), e(str(segment))
 
     # İlk müşteri önizlemesi
     if customers:
@@ -316,7 +333,7 @@ def _campaign_html(
     else:
         preview_msg = template_text
 
-    preview_html = preview_msg.replace("\n", "<br>")
+    preview_html = e(preview_msg).replace("\n", "<br>")
 
     # Müşteri satırları (max 60)
     rows_html = ""
@@ -324,7 +341,7 @@ def _campaign_html(
         rev = c.get("total_revenue", 0)
         rows_html += (
             f"<tr>"
-            f"<td style='padding:6px 10px;border-bottom:1px solid #f5f5f5;'>{c.get('customer_identifier','')}</td>"
+            f"<td style='padding:6px 10px;border-bottom:1px solid #f5f5f5;'>{e(str(c.get('customer_identifier','')))}</td>"
             f"<td style='padding:6px 10px;border-bottom:1px solid #f5f5f5;text-align:center;'>{c.get('total_orders',0)}</td>"
             f"<td style='padding:6px 10px;border-bottom:1px solid #f5f5f5;text-align:right;'>₺{float(rev):,.2f}</td>"
             f"<td style='padding:6px 10px;border-bottom:1px solid #f5f5f5;text-align:center;'>{c.get('days_since_last',0)} gün</td>"
@@ -344,14 +361,14 @@ def _campaign_html(
   <div style="background:linear-gradient(135deg,#F27A1A,#D4621A);padding:22px 30px;">
     <h1 style="color:white;margin:0;font-size:1.3rem;">🔄 ReOrder — Kampanya Raporu</h1>
     <p style="color:rgba(255,255,255,.85);margin:5px 0 0;font-size:.85rem;">
-      {store_name} &middot; {datetime.now().strftime('%d.%m.%Y %H:%M')}
+      {store_name_h} &middot; {datetime.now().strftime('%d.%m.%Y %H:%M')}
     </p>
   </div>
 
   <!-- Segment etiketi -->
   <div style="padding:16px 30px;border-bottom:1px solid #e5e7eb;">
     <span style="background:{color}22;color:{color};padding:5px 14px;border-radius:20px;font-weight:700;font-size:.9rem;">
-      {emoji} {segment}
+      {emoji} {segment_h}
     </span>
     <span style="margin-left:12px;color:#6b7280;font-size:.9rem;">
       <b>{len(customers)}</b> müşteri bu segmentte
@@ -428,7 +445,7 @@ def send_campaign_report(
             "subject": subject,
         }
     except Exception as exc:
-        return {"success": False, "message": f"❌ Hata: {exc}", "subject": ""}
+        return {"success": False, "message": f"❌ {_friendly_smtp_error(exc)}", "subject": ""}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -454,7 +471,7 @@ def _weekly_html(
         return f"₺{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
     top_rows = "".join(
-        f"<tr><td style='padding:6px 10px;border-bottom:1px solid #f0f2f7;'>{i+1}. {r.get('musteri','—')[:30]}</td>"
+        f"<tr><td style='padding:6px 10px;border-bottom:1px solid #f0f2f7;'>{i+1}. {_html.escape(str(r.get('musteri','—'))[:30])}</td>"
         f"<td style='padding:6px 10px;border-bottom:1px solid #f0f2f7;text-align:right;'>{fmt(r.get('ltv',0))}</td></tr>"
         for i, r in enumerate(top_customers[:5])
     )
@@ -464,7 +481,7 @@ def _weekly_html(
       <div style="background:linear-gradient(135deg,#F28500,#D46000);border-radius:14px;padding:24px;text-align:center;margin-bottom:20px;">
         <div style="font-size:28px;margin-bottom:4px;">🔄 ReOrder</div>
         <h2 style="color:#fff;margin:0;font-size:20px;">Haftalık Özet Raporu</h2>
-        <p style="color:rgba(255,255,255,.75);margin:6px 0 0;font-size:13px;">{store_name} · {datetime.now().strftime('%d.%m.%Y')}</p>
+        <p style="color:rgba(255,255,255,.75);margin:6px 0 0;font-size:13px;">{_html.escape(str(store_name))} · {datetime.now().strftime('%d.%m.%Y')}</p>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
@@ -483,7 +500,7 @@ def _weekly_html(
           <div style="font-size:22px;font-weight:800;color:#0f1a35;">{new_c}</div>
         </div>
         <div style="background:#fff;border-radius:10px;padding:16px;border-left:4px solid #8B5CF6;box-shadow:0 2px 8px rgba(0,0,0,.06);">
-          <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">RETENTİON</div>
+          <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">RETENTION</div>
           <div style="font-size:22px;font-weight:800;color:#0f1a35;">%{ret:.1f}</div>
         </div>
       </div>
@@ -517,4 +534,4 @@ def send_weekly_summary(
         _send_smtp(config, to_email, msg)
         return {"success": True, "message": "✅ Haftalık rapor gönderildi!"}
     except Exception as exc:
-        return {"success": False, "message": f"❌ Hata: {exc}"}
+        return {"success": False, "message": f"❌ {_friendly_smtp_error(exc)}"}

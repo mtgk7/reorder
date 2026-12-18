@@ -394,6 +394,110 @@ def _():
     assert res[:3] == [True, True, True] and res[3] is False, res
 
 
+
+# ═════════════════════════════════════════════════════════════════════════════
+# İletişim (panel + yönetici), e-posta, PDF rapor
+# ═════════════════════════════════════════════════════════════════════════════
+@check("panel: giriş yapmış kullanıcıda 'Bize Ulaşın' düğmesi var")
+def _():
+    at = fresh_session(_tok2)
+    assert any("Bize Ulaşın" in l for l in (b.label for b in at.sidebar.button)), [b.label for b in at.sidebar.button]
+
+
+@check("yönetici: mesajlar listelenir, yanıtlandı işaretlenir, yeni sayısı düşer")
+def _():
+    from src.contact import submit_contact
+    ok = lambda t: (True, "")  # noqa: E731
+    for i in range(3):
+        submit_contact(f"Kişi {i}", "", f"adm{i}@example.com", "", "Diğer", f"Admin test mesajı {i} < & >", sender=ok)
+    before = d.count_open_contact_messages()
+    msgs = d.load_contact_messages(only_open=True)
+    assert before >= 3 and len(msgs) == before, (before, len(msgs))
+    d.set_contact_handled(msgs[0]["id"], True)
+    assert d.count_open_contact_messages() == before - 1
+    assert all(m["id"] != msgs[0]["id"] for m in d.load_contact_messages(only_open=True))
+    assert any(m["id"] == msgs[0]["id"] for m in d.load_contact_messages(only_open=False))
+    # yönetici sayfası hatasız açılır ve mesajı gösterir
+    at = fresh_session(_b_tok)
+    at.session_state["page"] = "admin"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    lbls = [r.options for r in at.radio]
+    assert any("İletişim Mesajları" in str(o) for o in lbls) or any("İletişim Mesajları" in str(x) for x in at.main.markdown + at.main.radio), lbls
+
+
+@check("e-posta: müşteri/mağaza adları HTML'e kaçışlı girer (XSS/bozuk HTML yok)")
+def _():
+    import src.email_service as es
+    html_out = es._campaign_html(
+        "Ahmet & Oğul <i>Mağaza</i>", "Sadık Müşteri",
+        [{"customer_identifier": "<script>alert(1)</script>X", "total_orders": 1, "total_revenue": 5, "days_since_last": 3}],
+        "Merhaba {musteri_adi}",
+    )
+    assert "<script>" not in html_out and "&lt;script&gt;" in html_out
+    assert "<i>Mağaza</i>" not in html_out and "Ahmet &amp; Oğul" in html_out
+    w = es._weekly_html("A <b>B</b>", {}, {}, [{"musteri": "<u>x</u>", "ltv": 1}])
+    assert "<b>B</b>" not in w and "<u>x</u>" not in w
+
+
+@check("e-posta: SMTP şifresi anahtar varsa şifreli saklanır, eski düz metin okunur")
+def _():
+    from cryptography.fernet import Fernet
+    import src.email_service as es
+    uid, _t = new_user("smtp1@example.com", chosen=True)
+    cfg = es.SMTPConfig(host="smtp.example.com", port=587, user="u", password="GizliSifre123", from_email="u@example.com")
+    os.environ["CREDENTIALS_KEY"] = Fernet.generate_key().decode()
+    try:
+        es.save_smtp_settings(uid, cfg)
+        c = d.get_connection()
+        raw = c.execute("SELECT smtp_pass FROM user_settings WHERE user_id = ?", (uid,)).fetchone()["smtp_pass"]
+        c.close()
+        assert raw.startswith("enc:v1:") and "GizliSifre123" not in raw, raw
+        assert es.load_smtp_settings(uid).password == "GizliSifre123"
+        c = d.get_connection()   # eski düz metin kayıt
+        c.execute("UPDATE user_settings SET smtp_pass = ? WHERE user_id = ?", ("eski-duz", uid))
+        c.commit()
+        c.close()
+        assert es.load_smtp_settings(uid).password == "eski-duz"
+    finally:
+        os.environ.pop("CREDENTIALS_KEY", None)
+
+
+@check("e-posta: hata mesajları anlaşılır (ham istisna metni yok)")
+def _():
+    import smtplib
+    import src.email_service as es
+    assert "şifre" in es._friendly_smtp_error(smtplib.SMTPAuthenticationError(535, b"x")).lower()
+    assert "bağlanılamadı" in es._friendly_smtp_error(ConnectionRefusedError())
+
+
+try:
+    import fitz  # PyMuPDF
+except Exception:  # noqa: BLE001
+    fitz = None
+
+
+@check("PDF rapor: üretilir, rakamlar panelle aynı, başlık içerik altında kalmaz")
+def _():
+    if fitz is None:
+        return  # PyMuPDF yoksa atla
+    from src.report import generate_report
+    uid, sid = _a_uid, _sid
+    r = parse_trendyol_file(_F(_XLSX))
+    import_to_db(r["data"], uid, store_id=sid)          # silinmişti; yeniden yükle
+    pdf = generate_report(uid, "Test Mağaza", sid, "trendyol")
+    doc = fitz.open(stream=pdf, filetype="pdf")
+    assert len(doc) == 3
+    text = chr(10).join(p.get_text() for p in doc)
+    assert "TL3.190" in text and "%28,6" in text and "Elif" not in text, text[:400]
+    # başlık bandı (üst 17 mm = 48 pt) ile ilk bölüm başlığı çakışmamalı
+    blocks = doc[0].get_text("blocks")
+    sec = [b for b in blocks if "Ozet Metrikler" in b[4]][0]
+    assert sec[1] >= 48, f"bölüm başlığı başlık bandının içinde (y={sec[1]:.0f}pt)"
+    # tuhaf mağaza adı çökmemeli
+    assert generate_report(uid, "Mağaza 🚀 Ж <b>&</b> 日本", sid, "trendyol").startswith(b"%PDF")
+
+
 if __name__ == "__main__":
     ok = True
     for name, passed, err in RESULTS:
