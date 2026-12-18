@@ -1581,7 +1581,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;bac
   <div class="plans">
     <div class="plan">
       <div class="pn">Starter</div>
-      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="sm">349</span><span class="pv" id="sq">875</span><span class="pv" id="sy">2.699</span></span></div>
+      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="sm">499</span><span class="pv" id="sq">1.347</span><span class="pv" id="sy">4.910</span></span></div>
       <div class="pper" id="sp-pper">/ay</div><div class="pnote" id="sn">ayl&#305;k faturaland&#305;rma</div>
       <div class="psave h" id="ss">&#8212;</div><div class="pd"></div>
       <div class="pf"><div class="pok">&#10003;</div>1 Ma&#287;aza</div>
@@ -1597,7 +1597,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;bac
     <div class="plan pop">
       <div class="pr">EN POP&#220;LER</div>
       <div class="pn">Pro</div>
-      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="pm">699</span><span class="pv" id="pq">1.875</span><span class="pv" id="py">6.900</span></span></div>
+      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="pm">999</span><span class="pv" id="pq">2.697</span><span class="pv" id="py">9.830</span></span></div>
       <div class="pper" id="pp-pper">/ay</div><div class="pnote" id="pnn">ayl&#305;k faturaland&#305;rma</div>
       <div class="psave h" id="ps">&#8212;</div><div class="pd"></div>
       <div class="pf"><div class="pok">&#10003;</div>3 Ma&#287;aza</div>
@@ -1611,7 +1611,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;bac
     </div>
     <div class="plan">
       <div class="pn">Enterprise</div>
-      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="em">1.249</span><span class="pv" id="eq">3.550</span><span class="pv" id="ey">12.000</span></span></div>
+      <div class="pp"><span class="pc">&#8378;</span><span class="pa"><span class="pv s" id="em">1.599</span><span class="pv" id="eq">4.317</span><span class="pv" id="ey">15.730</span></span></div>
       <div class="pper" id="ep-pper">/ay</div><div class="pnote" id="en">ayl&#305;k faturaland&#305;rma</div>
       <div class="psave h" id="es">&#8212;</div><div class="pd"></div>
       <div class="pf"><div class="pok">&#10003;</div>S&#305;n&#305;rs&#305;z Ma&#287;aza</div>
@@ -1916,7 +1916,7 @@ function goRegister(){
     <!-- Starter -->
     <div style="background:#fff;border:1.5px solid #e8edf5;border-radius:14px;padding:1.1rem;margin-bottom:.6rem;box-shadow:0 1px 4px rgba(0,0,0,.04);">
       <div style="font-size:.62rem;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem;">Starter</div>
-      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#0f1a35;line-height:1;">349</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
+      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#0f1a35;line-height:1;">499</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
       <div style="height:1px;background:#f0f2f7;margin:.65rem 0;"></div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 1 Mağaza</div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ Dashboard & KPI</div>
@@ -1930,7 +1930,7 @@ function goRegister(){
     <div style="background:linear-gradient(135deg,#fff9f0,#fff);border:1.5px solid #F28500;border-radius:14px;padding:1.1rem;margin-bottom:.6rem;box-shadow:0 4px 18px rgba(242,133,0,.14);position:relative;">
       <div style="position:absolute;top:0;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#F28500,#D46000);color:#fff;font-size:.5rem;font-weight:800;letter-spacing:.08em;padding:.2rem 1rem;border-radius:0 0 9px 9px;">EN POPÜLER</div>
       <div style="font-size:.62rem;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem;margin-top:.8rem;">Pro</div>
-      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#F28500;line-height:1;">699</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
+      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#F28500;line-height:1;">999</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
       <div style="height:1px;background:#f0f2f7;margin:.65rem 0;"></div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 3 Mağaza</div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ Dashboard & KPI</div>
@@ -1944,7 +1944,7 @@ function goRegister(){
     <!-- Enterprise -->
     <div style="background:#fff;border:1.5px solid #e8edf5;border-radius:14px;padding:1.1rem;box-shadow:0 1px 4px rgba(0,0,0,.04);">
       <div style="font-size:.62rem;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem;">Enterprise</div>
-      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#0f1a35;line-height:1;">1.249</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
+      <div style="display:flex;align-items:baseline;gap:.1rem;margin-bottom:.15rem;"><span style="font-size:.85rem;font-weight:700;color:#6b7280;">₺</span><span style="font-size:1.7rem;font-weight:900;color:#0f1a35;line-height:1;">1.599</span><span style="font-size:.62rem;color:#9ca3af;">/ay</span></div>
       <div style="height:1px;background:#f0f2f7;margin:.65rem 0;"></div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ Sınırsız Mağaza</div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ Tüm Pro Özellikler</div>

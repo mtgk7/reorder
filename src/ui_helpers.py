@@ -59,9 +59,9 @@ _PLAN_BADGE_COLOR = {"Starter": "#6B7280", "Pro": "#F27A1A", "Enterprise": "#8B5
 _PLAN_UPGRADE     = {"Starter": "Pro", "Pro": "Enterprise", "Enterprise": None}
 
 _PLAN_PRICES = {
-    "m": {"Starter": (349, "/ay"), "Pro": (699, "/ay"), "Enterprise": (1249, "/ay")},
-    "q": {"Starter": (875, "/3 ay"), "Pro": (1875, "/3 ay"), "Enterprise": (3550, "/3 ay")},
-    "y": {"Starter": (2699, "/yıl"), "Pro": (6900, "/yıl"), "Enterprise": (12000, "/yıl")},
+    "m": {"Starter": (499, "/ay"), "Pro": (999, "/ay"), "Enterprise": (1599, "/ay")},
+    "q": {"Starter": (1347, "/3 ay"), "Pro": (2697, "/3 ay"), "Enterprise": (4317, "/3 ay")},
+    "y": {"Starter": (4910, "/yıl"), "Pro": (9830, "/yıl"), "Enterprise": (15730, "/yıl")},
 }
 _PLAN_FEATURES = {
     "Starter":    ["1 Mağaza", "Dashboard & KPI", "Cohort Analizi", "PDF Rapor", "Temel E-posta Desteği"],
