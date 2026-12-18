@@ -139,7 +139,7 @@ _SCHEMA_VER = "v13"  # users.plan_expires_at (plan süresi takibi)
 
 @st.cache_resource
 def _init_db_once(_ver: str = _SCHEMA_VER):
-    _init_db()
+    _init_db(_ver)
 
 
 _init_db_once(_SCHEMA_VER)

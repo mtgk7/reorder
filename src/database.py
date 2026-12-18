@@ -235,13 +235,54 @@ def get_connection():
 
 # ─── Şema başlatma ───────────────────────────────────────────────────────────
 
-def init_db() -> None:
-    """Tüm tabloları ve indeksleri oluşturur (idempotent)."""
+def init_db(schema_version: str | None = None) -> None:
+    """Tüm tabloları ve indeksleri oluşturur (idempotent).
+
+    schema_version verilirse ve veritabanı zaten bu sürümde kurulduysa (schema_meta),
+    ~55 komutluk kurulum ATLANIR. Uzak veritabanında her komut bir ağ gidiş-dönüşü
+    olduğundan bu, her sunucu başlangıcında/deploy'da saniyelerce beklemeyi önler.
+    Şemayı değiştirdiğinde app.py'deki _SCHEMA_VER'i artır; kurulum bir kez yeniden çalışır.
+    """
     db_url = _get_db_url()
     if db_url:
-        _init_postgres(_normalize_url(db_url))
+        url = _normalize_url(db_url)
+        if schema_version and _pg_schema_current(url, schema_version):
+            return
+        _init_postgres(url)
+        if schema_version:
+            _pg_mark_schema(url, schema_version)
     else:
         _init_sqlite()
+
+
+def _pg_schema_current(db_url: str, version: str) -> bool:
+    """Veritabanı bu şema sürümünde kurulu mu? Herhangi bir hatada False (tam kurulum çalışır)."""
+    try:
+        conn = _pg_connect(db_url)
+        cur = conn.cursor()
+        cur.execute("CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT)")
+        cur.execute("SELECT value FROM schema_meta WHERE key = 'schema_version'")
+        row = cur.fetchone()
+        conn.commit()
+        conn.close()
+        return bool(row and row[0] == version)
+    except Exception:
+        return False
+
+
+def _pg_mark_schema(db_url: str, version: str) -> None:
+    try:
+        conn = _pg_connect(db_url)
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO schema_meta (key, value) VALUES ('schema_version', %s) "
+            "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+            (version,),
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
 
 
 def _init_postgres(db_url: str) -> None:
