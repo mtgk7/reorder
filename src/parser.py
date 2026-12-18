@@ -251,6 +251,27 @@ def parse_trendyol_file(file) -> dict:
     }
 
 
+_ORDER_COLS = (
+    "user_id, store_id, order_number, customer_identifier, order_date, "
+    "total_amount, status, product_name, quantity, import_batch, city, order_hour"
+)
+_INSERT_SQL = f"INSERT INTO orders ({_ORDER_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING"
+
+
+def _bulk_insert_pg(cur, records: list[tuple]) -> tuple[int, int]:
+    """Siparişleri tek komutta (500'lük gruplar) yazar. Dönüş: (eklenen, atlanan).
+    ON CONFLICT DO NOTHING + RETURNING: yalnızca gerçekten eklenen satırlar döner."""
+    from psycopg2.extras import execute_values
+    cur.execute("SAVEPOINT bulk_sp")
+    got = execute_values(
+        cur._cur,
+        f"INSERT INTO orders ({_ORDER_COLS}) VALUES %s ON CONFLICT DO NOTHING RETURNING id",
+        records, page_size=500, fetch=True,
+    )
+    cur.execute("RELEASE SAVEPOINT bulk_sp")
+    return len(got), len(records) - len(got)
+
+
 def import_to_db(
     df: pd.DataFrame,
     user_id: int,
@@ -279,42 +300,45 @@ def import_to_db(
     cur = conn.cursor()
     inserted = skipped = 0
 
+    # Satırları önce hazırla (tür dönüşümleri); dönüştürülemeyenler atlanır
+    records: list[tuple] = []
     for row in df.itertuples(index=False):
-        # Her satır kendi savepoint'inde: PostgreSQL'de tek hata tüm transaction'ı
-        # bozup sonraki satırları sessizce "skipped" yapıyordu.
-        cur.execute("SAVEPOINT row_sp")
         try:
-            city_val = str(getattr(row, "city", "") or "")
             hour_val = getattr(row, "order_hour", None)
             if hour_val is not None:
                 try:
                     hour_val = int(hour_val)
                 except (ValueError, TypeError):
                     hour_val = None
-            cur.execute(
-                """
-                INSERT INTO orders
-                    (user_id, store_id, order_number, customer_identifier, order_date,
-                     total_amount, status, product_name, quantity, import_batch,
-                     city, order_hour)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT DO NOTHING
-                """,
-                (
-                    user_id,
-                    store_id,
-                    str(row.order_number),
-                    str(row.customer_identifier),
-                    str(row.order_date),
-                    float(row.total_amount),
-                    str(row.status),
-                    str(row.product_name),
-                    int(row.quantity),
-                    batch,
-                    city_val,
-                    hour_val,
-                ),
-            )
+            records.append((
+                user_id, store_id, str(row.order_number), str(row.customer_identifier),
+                str(row.order_date), float(row.total_amount), str(row.status),
+                str(row.product_name), int(row.quantity), batch,
+                str(getattr(row, "city", "") or ""), hour_val,
+            ))
+        except Exception:
+            skipped += 1
+
+    # PostgreSQL (uzak sunucu): her satır için 3 ağ gidiş-dönüşü yerine toplu yazım.
+    # Canlıda 200 satır 140 sn sürüyordu (satır başına ~0,7 sn).
+    if records and hasattr(conn, "_conn"):
+        try:
+            ins, skp = _bulk_insert_pg(cur, records)
+            inserted += ins
+            skipped += skp
+            records = []
+        except Exception:
+            try:
+                cur.execute("ROLLBACK TO SAVEPOINT bulk_sp")
+            except Exception:
+                pass  # toplu yazım başarısız: satır satır yola düş (yavaş ama doğru)
+
+    for rec in records:
+        # Her satır kendi savepoint'inde: PostgreSQL'de tek hata tüm transaction'ı
+        # bozup sonraki satırları sessizce "skipped" yapıyordu.
+        cur.execute("SAVEPOINT row_sp")
+        try:
+            cur.execute(_INSERT_SQL, rec)
             if cur.rowcount:
                 inserted += 1
             else:
