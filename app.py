@@ -134,7 +134,7 @@ from src.ui_helpers import (
 # _SCHEMA_VER değiştiğinde cache kırılır ve init_db() yeniden çalışır.
 # Yeni tablo/sütun eklendiğinde bu sabiti artır!
 # ─────────────────────────────────────────────────────────────────────────────
-_SCHEMA_VER = "v13"  # users.plan_expires_at (plan süresi takibi)
+_SCHEMA_VER = "v14"  # users.plan_chosen_at (plan seçimi DB'de tutulur)
 
 
 @st.cache_resource
@@ -2091,6 +2091,17 @@ section[data-testid="stMain"]>div:first-child{padding-top:0!important;}
 """
 
 
+def _mark_plan_chosen(user_id: int) -> None:
+    from src.database import mark_plan_chosen
+    mark_plan_chosen(user_id)
+
+
+def _clear_plan_params() -> None:
+    for k in ("plan", "per"):
+        if k in st.query_params:
+            del st.query_params[k]
+
+
 def _tl(n: int) -> str:
     """Türk lirası gösterimi: 2697 -> '2.697'."""
     return f"{int(n):,}".replace(",", ".")
@@ -2159,6 +2170,8 @@ def show_plan_selection() -> None:
                     "unit": unit,
                     "period": period,
                 }
+                st.query_params["plan"] = plan_name   # yenilemede ödeme ekranı korunur
+                st.query_params["per"] = period
                 st.rerun()
 
     st.markdown(
@@ -2231,11 +2244,18 @@ def show_payment() -> None:
                 f"email={email} requested_plan={plan_name} period={period}",
                 flush=True,
             )
+            try:
+                _mark_plan_chosen(st.session_state.user["id"])
+            except Exception:
+                pass
+            st.session_state.user["plan_chosen"] = True
             st.session_state.new_user = False
             st.session_state.selected_plan = None
+            _clear_plan_params()
             st.rerun()
         if st.button("← Plan Değiştir", key="back_to_plans"):
             st.session_state.selected_plan = None
+            _clear_plan_params()
             st.rerun()
 
         st.markdown(
@@ -2531,7 +2551,15 @@ def main() -> None:
         show_auth()
         return
 
-    if st.session_state.get("new_user"):
+    # Plan seçimi bilgisi veritabanında tutulur: sayfa yenilense ya da bağlantı kopsa da
+    # yeni üye plan ekranına döner (eskiden bellekteki bayrak kaybolunca Starter ile açılıyordu).
+    if st.session_state.get("new_user") or not st.session_state.user.get("plan_chosen", True):
+        if not st.session_state.get("selected_plan"):
+            _qp_plan, _qp_per = st.query_params.get("plan"), st.query_params.get("per")
+            if _qp_plan in ("Starter", "Pro", "Enterprise") and _qp_per in ("m", "q"):
+                _p, _u = _PLAN_PRICES[_qp_per][_qp_plan]
+                st.session_state.selected_plan = {"name": _qp_plan, "price": _p, "unit": _u, "period": _qp_per}
+                st.session_state.plan_period = _qp_per
         if st.session_state.get("selected_plan"):
             show_payment()
         else:

@@ -14,6 +14,8 @@ from pathlib import Path
 
 def _get_db_url() -> str | None:
     """DATABASE_URL'yi ortam değişkeninden veya Streamlit secrets'tan alır."""
+    if os.environ.get("REORDER_FORCE_SQLITE"):  # yerel test/geliştirme: asla canlı DB'ye bağlanma
+        return None
     url = os.environ.get("DATABASE_URL")
     if url:
         return url
@@ -461,6 +463,16 @@ def _migrate_postgres(cur) -> None:
     # is required to actually change the default for a pre-existing column.
     cur.execute("ALTER TABLE users ALTER COLUMN plan SET DEFAULT 'Starter'")
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TIMESTAMP")
+    # Plan seçimi tamamlandı mı? Yalnızca kolon İLK eklenirken mevcut kullanıcılar
+    # "seçti" sayılır; sonradan kayıt olanlar NULL kalır ve plan ekranını görür.
+    cur.execute("SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'plan_chosen_at'")
+    if cur.fetchone() is None:
+        cur.execute("ALTER TABLE users ADD COLUMN plan_chosen_at TIMESTAMP")
+        # Son 24 saatte kayıt olup hâlâ ücretsiz planda kalanlar plan ekranını görsün
+        cur.execute(
+            "UPDATE users SET plan_chosen_at = NOW() WHERE plan_chosen_at IS NULL AND "
+            "(created_at < NOW() - INTERVAL '1 day' OR plan <> 'Starter' OR plan_expires_at IS NOT NULL)"
+        )
     cur.execute("UPDATE users SET plan = 'Starter' WHERE plan IS NULL")
     cur.execute("UPDATE users SET plan_period = 'm' WHERE plan_period IS NULL")
 
@@ -746,6 +758,11 @@ def _migrate_sqlite(cur) -> None:
             pass
     cur.execute("UPDATE users SET plan = 'Starter' WHERE plan IS NULL")
     cur.execute("UPDATE users SET plan_period = 'm' WHERE plan_period IS NULL")
+    try:  # kolon yalnızca ilk eklenişte eklenir; o zaman mevcut kullanıcılar "seçti" sayılır
+        cur.execute("ALTER TABLE users ADD COLUMN plan_chosen_at TIMESTAMP")
+        cur.execute("UPDATE users SET plan_chosen_at = CURRENT_TIMESTAMP WHERE plan_chosen_at IS NULL")
+    except Exception:
+        pass
 
     # ── Şifre Sıfırlama Token'ları ────────────────────────────────────────────
     cur.execute("""
@@ -928,6 +945,18 @@ def save_user_plan(user_id: int, plan: str, plan_period: str) -> None:
     conn.close()
 
 
+def mark_plan_chosen(user_id: int) -> None:
+    """Kullanıcı plan seçim ekranını tamamladı (ör. 'Starter ile devam et')."""
+    from datetime import datetime
+    conn = get_connection()
+    conn.execute(
+        "UPDATE users SET plan_chosen_at = ? WHERE id = ? AND plan_chosen_at IS NULL",
+        (datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"), user_id),
+    )
+    conn.commit()
+    conn.close()
+
+
 _PLAN_DAYS = {"m": 30, "q": 90}
 
 
@@ -966,8 +995,8 @@ def activate_user_plan(email: str, plan: str, period: str) -> dict | None:
     base = cur_exp if (cur_exp and cur_exp > now and row["plan"] == plan) else now
     new_exp = base + timedelta(days=_PLAN_DAYS[period])
     conn.execute(
-        "UPDATE users SET plan = ?, plan_period = ?, plan_expires_at = ? WHERE id = ?",
-        (plan, period, new_exp.strftime("%Y-%m-%d %H:%M:%S"), row["id"]),
+        "UPDATE users SET plan = ?, plan_period = ?, plan_expires_at = ?, plan_chosen_at = ? WHERE id = ?",
+        (plan, period, new_exp.strftime("%Y-%m-%d %H:%M:%S"), now.strftime("%Y-%m-%d %H:%M:%S"), row["id"]),
     )
     conn.commit()
     conn.close()

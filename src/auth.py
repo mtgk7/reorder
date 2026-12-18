@@ -132,7 +132,7 @@ def register_user(email: str, password: str, store_name: str) -> dict:
         conn.close()
         return {
             "success": True,
-            "user": {"id": user_id, "email": email, "store_name": store_name},
+            "user": {"id": user_id, "email": email, "store_name": store_name, "plan_chosen": False},
         }
     except Exception as exc:
         try:
@@ -167,7 +167,7 @@ def login_user(email: str, password: str) -> dict:
 
     conn = get_connection()
     row = conn.execute(
-        "SELECT id, email, password_hash, store_name, plan, plan_period, plan_expires_at FROM users WHERE email = ?",
+        "SELECT id, email, password_hash, store_name, plan, plan_period, plan_expires_at, plan_chosen_at FROM users WHERE email = ?",
         (email,),
     ).fetchone()
     conn.close()
@@ -188,6 +188,7 @@ def login_user(email: str, password: str) -> dict:
             "plan": plan,
             "plan_period": period,
             "plan_expires_at": exp,
+            "plan_chosen": row["plan_chosen_at"] is not None,
         },
     }
 
@@ -265,7 +266,7 @@ def verify_session_token(token: str) -> dict | None:
     conn = get_connection()
     row = conn.execute(
         """
-        SELECT u.id, u.email, u.store_name, u.plan, u.plan_period, u.plan_expires_at
+        SELECT u.id, u.email, u.store_name, u.plan, u.plan_period, u.plan_expires_at, u.plan_chosen_at
         FROM   session_tokens st
         JOIN   users u ON u.id = st.user_id
         WHERE  st.token = ?
@@ -284,6 +285,7 @@ def verify_session_token(token: str) -> dict | None:
         "plan": plan,
         "plan_period": period,
         "plan_expires_at": exp,
+            "plan_chosen": row["plan_chosen_at"] is not None,
     }
 
 
