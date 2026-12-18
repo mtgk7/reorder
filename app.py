@@ -2079,6 +2079,11 @@ section[data-testid="stMain"]>div:first-child{padding-top:0!important;}
 """
 
 
+def _tl(n: int) -> str:
+    """Türk lirası gösterimi: 2697 -> '2.697'."""
+    return f"{int(n):,}".replace(",", ".")
+
+
 def show_plan_selection() -> None:
     """Yeni kayıt sonrası plan seçim ekranı."""
     st.markdown(_ONBOARDING_BG + _ONBOARDING_CSS, unsafe_allow_html=True)
@@ -2125,7 +2130,7 @@ def show_plan_selection() -> None:
                 f'<div class="{card_cls}">'
                 f'{badge}'
                 f'<div class="plan-name">{plan_name}</div>'
-                f'<div class="plan-price">₺{price:,}<span> {unit}</span></div>'
+                f'<div class="plan-price">₺{_tl(price)}<span> {unit}</span></div>'
                 f'<div class="plan-period-note">{period_note[period]}</div>'
                 f'{feats_html}'
                 f'<div class="plan-spacer"></div>'
@@ -2174,27 +2179,37 @@ def show_payment() -> None:
         st.markdown(
             f'<div class="pay-summary">'
             f'<div class="pay-summary-name">📦 {_html.escape(plan_name)} Planı</div>'
-            f'<div class="pay-summary-price">₺{price:,}<span style="font-size:.85rem;color:rgba(255,255,255,.5)">{unit}</span></div>'
+            f'<div class="pay-summary-price">₺{_tl(price)}<span style="font-size:.85rem;color:rgba(255,255,255,.5)">{unit}</span></div>'
             f'</div>',
             unsafe_allow_html=True,
         )
-        st.info(
-            "**Önemli:** Shopier'de ödeme yaparken, ReOrder hesabınızla **aynı e-posta adresini** "
-            "kullanın. Planınız bu e-postayla eşleştirilip aktifleştirilir:"
+        st.markdown(
+            '<div style="background:rgba(242,133,0,.12);border:1px solid rgba(242,133,0,.45);'
+            'border-radius:10px;padding:.8rem 1rem;color:#fff;font-size:.92rem;line-height:1.5;">'
+            "<b>Önemli:</b> Shopier'de ödeme yaparken ReOrder hesabınızla <b>aynı e-posta adresini</b> "
+            "kullanın. Planınız bu e-postayla eşleştirilip aktifleştirilir:</div>",
+            unsafe_allow_html=True,
         )
         st.code(email, language=None)
 
         if link:
             st.link_button(
-                f"🔒  Shopier'de ₺{price:,}{unit} Öde",
+                f"🔒  Shopier'de ₺{_tl(price)}{unit} Öde",
                 link, use_container_width=True, type="primary",
             )
-            st.caption(
+            st.markdown(
+                '<div style="color:rgba(255,255,255,.72);font-size:.82rem;margin:.1rem 0 .6rem;">'
                 "Ödeme sonrası planınız onaylanınca aktifleşir (genellikle kısa sürede). "
-                "Sorun olursa bizimle iletişime geçin."
+                "Sorun olursa bizimle iletişime geçin.</div>",
+                unsafe_allow_html=True,
             )
         else:
-            st.warning("Bu paket için ödeme bağlantısı henüz hazır değil. Lütfen bizimle iletişime geçin.")
+            st.markdown(
+                '<div style="background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.5);'
+                'border-radius:10px;padding:.8rem 1rem;color:#fff;font-size:.92rem;">'
+                "Bu paket için ödeme bağlantısı henüz hazır değil. Lütfen bizimle iletişime geçin.</div>",
+                unsafe_allow_html=True,
+            )
 
         if st.button("✉️  Bizimle İletişime Geçin", use_container_width=True, key="payment_contact"):
             _contact_dialog()
