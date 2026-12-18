@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   keep-db-warm:
@@ -57,6 +58,7 @@ jobs:
         run: pip install --quiet "psycopg2-binary>=2.9.0"
 
       - name: Ping database (doğrudan Postgres)
+        id: ping
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
@@ -77,3 +79,36 @@ jobs:
               print("DB keep-alive FAILED:", type(e).__name__, str(e)[:200], file=sys.stderr)
               sys.exit(1)
           PY
+
+      # DB'ye ulaşılamazsa repo sahibine e-posta gidecek şekilde issue açar
+      # (2026-12'de pause günlerce fark edilmedi). Zaten açık issue varsa yenisini
+      # açmaz. Issue herkese açık repoda durur: sır/hata detayı YAZMAYIN.
+      - name: Hata durumunda issue aç
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create db-down --color B60205 --description "DB keep-alive başarısız" 2>/dev/null || true
+          OPEN=$(gh issue list --label db-down --state open --json number --jq 'length')
+          if [ "$OPEN" = "0" ]; then
+            gh issue create --label db-down \
+              --title "⚠️ ReOrder veritabanına ulaşılamıyor (Supabase pause olmuş olabilir)" \
+              --body "DB keep-alive başarısız oldu. Site açılmıyor olabilir.
+
+          Yapılacak: Supabase panelinde (ReOrder hesabı) projeyi Restore/Resume et.
+          Çalıştırma kaydı: $RUN_URL
+
+          DB tekrar çalışınca bu issue otomatik kapanır."
+          else
+            echo "Açık db-down issue zaten var, atlandı"
+          fi
+
+      - name: DB düzeldiyse issue'yu kapat
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label db-down --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "DB keep-alive tekrar başarılı, otomatik kapatıldı."
+          done
