@@ -49,14 +49,16 @@ def _money(value, decimals: int = 0) -> str:
 
 
 def _tr(text: str) -> str:
-    """Türkçe ve latin-1 dışı karakterleri ASCII karşılıklarına çevirir."""
+    """Metni PDF'e hazırlar. DejaVu Türkçe karakterleri basar; yalnızca fontta
+    olmayan emoji/sembolleri (BMP dışı) ayıklar."""
     s = str(text)
-    s = s.translate(str.maketrans("ğĞşŞıİüÜöÖçÇ", "gGsSimuUoOcC"))
-    # Em-dash, en-dash ve diğer latin-1 dışı karakterleri değiştir
-    s = s.replace("—", "-").replace("–", "-").replace("’", "'")
-    s = s.replace("“", '"').replace("”", '"').replace("…", "...")
-    # Kalan latin-1 dışı karakterleri kaldır
-    return s.encode("latin-1", errors="ignore").decode("latin-1")
+    return "".join(ch for ch in s if ord(ch) < 0x10000)
+
+
+def _font_dir() -> str:
+    """DejaVu fontları matplotlib ile birlikte gelir (ek dosya/bağımlılık gerekmez)."""
+    import os
+    return os.path.join(os.path.dirname(matplotlib.__file__), "mpl-data", "fonts", "ttf")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -70,12 +72,16 @@ class _ReOrderPDF(FPDF):
         self.report_date = datetime.now().strftime("%d.%m.%Y %H:%M")
         self.set_auto_page_break(auto=True, margin=15)
         self.set_margins(left=15, top=22, right=15)
+        fd = _font_dir()
+        self.add_font("DejaVu", "",  f"{fd}/DejaVuSans.ttf")
+        self.add_font("DejaVu", "B", f"{fd}/DejaVuSans-Bold.ttf")
+        self.add_font("DejaVu", "I", f"{fd}/DejaVuSans-Oblique.ttf")
 
     # ── Üstbilgi ──────────────────────────────────────────────────────────────
     def header(self) -> None:
         self.set_fill_color(*_ORANGE)
         self.rect(0, 0, 210, 17, style="F")
-        self.set_font("Helvetica", style="B", size=11)
+        self.set_font("DejaVu", style="B", size=11)
         self.set_text_color(*_WHITE)
         # Sol: ReOrder logosu
         self.set_xy(15, 4.5)
@@ -94,7 +100,7 @@ class _ReOrderPDF(FPDF):
     # ── Altbilgi ───────────────────────────────────────────────────────────────
     def footer(self) -> None:
         self.set_xy(self.l_margin, -12)
-        self.set_font("Helvetica", style="I", size=8)
+        self.set_font("DejaVu", style="I", size=8)
         self.set_text_color(*_GRAY)
         self.cell(
             0, 8,
@@ -108,7 +114,7 @@ class _ReOrderPDF(FPDF):
         self.set_x(self.l_margin)
         self.set_fill_color(*_DARK)
         self.set_text_color(*_WHITE)
-        self.set_font("Helvetica", style="B", size=10)
+        self.set_font("DejaVu", style="B", size=10)
         self.cell(0, 7, f"  {_tr(title)}", fill=True, new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(0, 0, 0)
         self.ln(2)
@@ -123,12 +129,12 @@ class _ReOrderPDF(FPDF):
         self.rect(x, y, 1.5, h, style="F")
         # Etiket
         self.set_xy(x + 3, y + 1.5)
-        self.set_font("Helvetica", size=7)
+        self.set_font("DejaVu", size=7)
         self.set_text_color(*_GRAY)
         self.cell(w - 4, 5, _tr(label.upper()))
         # Değer
         self.set_xy(x + 3, y + 7.5)
-        self.set_font("Helvetica", style="B", size=11)
+        self.set_font("DejaVu", style="B", size=11)
         self.set_text_color(*_DARK)
         self.cell(w - 4, 7, str(value))
         self.set_text_color(0, 0, 0)
@@ -137,7 +143,7 @@ class _ReOrderPDF(FPDF):
     def table_header(self, columns: list[tuple[str, float]]) -> None:
         self.set_fill_color(*_DARK)
         self.set_text_color(*_WHITE)
-        self.set_font("Helvetica", style="B", size=8)
+        self.set_font("DejaVu", style="B", size=8)
         for label, width in columns:
             self.cell(width, 6, label, fill=True)
         self.ln()
@@ -147,7 +153,7 @@ class _ReOrderPDF(FPDF):
     def table_row(self, values: list[str], widths: list[float], idx: int) -> None:
         bg = _LIGHT if idx % 2 == 0 else _WHITE
         self.set_fill_color(*bg)
-        self.set_font("Helvetica", size=8)
+        self.set_font("DejaVu", size=8)
         for v, w in zip(values, widths):
             self.cell(w, 5.5, str(v), fill=True)
         self.ln()
@@ -173,12 +179,12 @@ def _chart_trend(trend: pd.DataFrame) -> bytes:
     x = np.arange(len(trend))
     ax1.bar(x, trend["revenue"], color="#F27A1A", alpha=0.80, label="Gelir")
     ax2.plot(x, trend["orders"], color="#3B82F6", lw=2,
-             marker="o", ms=4, label="Siparis")
+             marker="o", ms=4, label="Sipariş")
 
     ax1.set_xticks(x)
     ax1.set_xticklabels(trend["month_str"].tolist(), rotation=35, ha="right", fontsize=7)
     ax1.set_ylabel("Gelir (TL)", fontsize=8, color="#F27A1A")
-    ax2.set_ylabel("Siparis", fontsize=8, color="#3B82F6")
+    ax2.set_ylabel("Sipariş", fontsize=8, color="#3B82F6")
     ax1.tick_params(axis="y", labelcolor="#F27A1A", labelsize=7)
     ax2.tick_params(axis="y", labelcolor="#3B82F6", labelsize=7)
     ax2.yaxis.set_major_locator(plt.MaxNLocator(integer=True))   # sipariş sayısı tam sayı
@@ -186,7 +192,7 @@ def _chart_trend(trend: pd.DataFrame) -> bytes:
 
     handles = [
         mpatches.Patch(color="#F27A1A", alpha=0.80, label="Gelir (TL)"),
-        mpatches.Patch(color="#3B82F6", label="Siparis Sayisi"),
+        mpatches.Patch(color="#3B82F6", label="Sipariş Sayısı"),
     ]
     ax1.legend(handles=handles, loc="upper left", fontsize=7)
     fig.tight_layout()
@@ -201,11 +207,11 @@ def _chart_segments(seg_df: pd.DataFrame) -> bytes:
         .sort_values()
     )
     label_map = {
-        "Sadik Musteri":   "#10B981",
-        "Gelisen Musteri": "#3B82F6",
-        "Yeni Musteri":    "#F59E0B",
-        "Risk Altinda":    "#EF4444",
-        "Tek Alisveris":   "#9CA3AF",
+        "Sadık Müşteri":   "#10B981",
+        "Gelişen Müşteri": "#3B82F6",
+        "Yeni Müşteri":    "#F59E0B",
+        "Risk Altında":    "#EF4444",
+        "Tek Alışveriş":   "#9CA3AF",
         "Kaybolma Riski":  "#6B7280",
     }
     labels = [_tr(l) for l in summary.index]
@@ -213,7 +219,7 @@ def _chart_segments(seg_df: pd.DataFrame) -> bytes:
 
     fig, ax = plt.subplots(figsize=(5.5, max(1.8, len(labels) * 0.45)))
     bars = ax.barh(labels, summary.values, color=colors)
-    ax.set_xlabel("Musteri Sayisi", fontsize=8)
+    ax.set_xlabel("Müşteri Sayısı", fontsize=8)
     ax.tick_params(labelsize=8)
     for bar, val in zip(bars, summary.values):
         ax.text(val + 0.2, bar.get_y() + bar.get_height() / 2,
@@ -252,34 +258,34 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
     pdf.ln(2)
 
     # KPI — Satır 1
-    pdf.section_title("Ozet Metrikler")
+    pdf.section_title("Özet Metrikler")
     W, GAP = 42, 2
     y0 = pdf.get_y()
-    pdf.kpi_box("Toplam Siparis",       f"{metrics['total_orders']:,}",                M,              y0, W)
-    pdf.kpi_box("Benzersiz Musteri",    f"{metrics['unique_customers']:,}",             M + W + GAP,   y0, W)
+    pdf.kpi_box("Toplam Sipariş",       f"{metrics['total_orders']:,}",                M,              y0, W)
+    pdf.kpi_box("Benzersiz Müşteri",    f"{metrics['unique_customers']:,}",             M + W + GAP,   y0, W)
     pdf.kpi_box("Toplam Gelir",         _money(metrics["total_revenue"]),           M + 2*(W+GAP), y0, W)
-    pdf.kpi_box("Ort. Siparis Degeri",  _money(metrics["avg_order_value"]),         M + 3*(W+GAP), y0, W)
+    pdf.kpi_box("Ort. Sipariş Değeri",  _money(metrics["avg_order_value"]),         M + 3*(W+GAP), y0, W)
 
     # KPI — Satır 2
     y1 = y0 + 20
-    pdf.kpi_box("Tekrar Orani",         f"%{metrics['repeat_rate']}".replace(".", ","),                  M,              y1, W)
+    pdf.kpi_box("Tekrar Oranı",         f"%{metrics['repeat_rate']}".replace(".", ","),                  M,              y1, W)
     pdf.kpi_box("Ortalama LTV",         _money(metrics["avg_ltv"]),                M + W + GAP,   y1, W)
-    pdf.kpi_box("Tekrar Eden Musteri",  f"{metrics['repeat_customers']:,}",             M + 2*(W+GAP), y1, W)
+    pdf.kpi_box("Tekrar Eden Müşteri",  f"{metrics['repeat_customers']:,}",             M + 2*(W+GAP), y1, W)
 
     pdf.set_xy(M, y1 + 20)
     pdf.ln(2)
 
     # Aylık trend grafiği
     if not trend.empty:
-        pdf.section_title("Aylik Gelir & Siparis Trendi")
+        pdf.section_title("Aylık Gelir & Sipariş Trendi")
         chart_img = _chart_trend(trend)
         pdf.image(io.BytesIO(chart_img), x=M, w=180, h=58)
         pdf.ln(3)
 
     # Aylık özet tablosu
     if not trend.empty:
-        pdf.section_title("Aylik Ozet Tablosu")
-        cols = [("Ay", 36), ("Siparis", 30), ("Gelir (TL)", 54), ("Musteri", 30)]
+        pdf.section_title("Aylık Özet Tablosu")
+        cols = [("Ay", 36), ("Sipariş", 30), ("Gelir (TL)", 54), ("Müşteri", 30)]
         widths = [c[1] for c in cols]
         pdf.table_header(cols)
         for i, (_, row) in enumerate(trend.sort_values("month_str", ascending=False).head(12).iterrows()):
@@ -293,13 +299,13 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
     # SAYFA 2 — Cohort Retention Matrisi
     # ══════════════════════════════════════════════════════════════════════════
     pdf.add_page()
-    pdf.section_title("Cohort (Musteri Grubu) Retention Matrisi")
+    pdf.section_title("Cohort (Müşteri Grubu) Retention Matrisi")
 
-    pdf.set_font("Helvetica", style="I", size=8)
+    pdf.set_font("DejaVu", style="I", size=8)
     pdf.set_text_color(*_GRAY)
     pdf.multi_cell(180, 5,
-        "Her satir o ay ilk kez alisveris yapan musterileri gosterir. "
-        "Yuzde degerleri o cohort'tan geri donen musteri oranini gosterir."
+        "Her satır o ay ilk kez alışveriş yapan müşterileri gösterir. "
+        "Yüzde değerleri o cohort'tan geri dönen müşteri oranını gösterir."
     )
     pdf.set_text_color(0, 0, 0)
     pdf.ln(2)
@@ -315,8 +321,8 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
         # Tablo başlığı
         pdf.set_fill_color(*_DARK)
         pdf.set_text_color(*_WHITE)
-        pdf.set_font("Helvetica", style="B", size=7)
-        pdf.cell(cohort_w, 6, "Cohort Ayi (Grup)", fill=True)
+        pdf.set_font("DejaVu", style="B", size=7)
+        pdf.cell(cohort_w, 6, "Cohort Ayı (Grup)", fill=True)
         pdf.cell(size_w,   6, "n",          fill=True, align="C")
         for c in show_cols:
             pdf.cell(cell_w, 6, f"Ay {c}", fill=True, align="C")
@@ -327,7 +333,7 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
             bg   = _LIGHT if row_i % 2 == 0 else _WHITE
             pdf.set_fill_color(*bg)
             pdf.set_text_color(0, 0, 0)
-            pdf.set_font("Helvetica", size=7)
+            pdf.set_font("DejaVu", size=7)
             pdf.cell(cohort_w, 5.5, str(cohort), fill=True)
             pdf.cell(size_w,   5.5, str(size),   fill=True, align="C")
 
@@ -352,16 +358,16 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
 
         # Renk açıklaması
         pdf.ln(3)
-        pdf.set_font("Helvetica", style="I", size=7)
+        pdf.set_font("DejaVu", style="I", size=7)
         pdf.set_text_color(*_GRAY)
-        pdf.cell(0, 5, "Renk: Yesil >= %80  |  Sari >= %50  |  Turuncu >= %20  |  Kirmizi < %20")
+        pdf.cell(0, 5, "Renk: Yeşil ≥ %80  |  Sarı ≥ %50  |  Turuncu ≥ %20  |  Kırmızı < %20")
         pdf.set_text_color(0, 0, 0)
 
     # ══════════════════════════════════════════════════════════════════════════
     # SAYFA 3 — Segmentler & Top 10
     # ══════════════════════════════════════════════════════════════════════════
     pdf.add_page()
-    pdf.section_title("Musteri Segmentleri (RFM Analizi)")
+    pdf.section_title("Müşteri Segmentleri (RFM Analizi)")
 
     if not seg_df.empty:
         # Segment grafik + tablo yan yana
@@ -382,8 +388,8 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
 
         pdf.set_fill_color(*_DARK)
         pdf.set_text_color(*_WHITE)
-        pdf.set_font("Helvetica", style="B", size=7)
-        for lbl, w in [("Segment", 44), ("Musteri", 17), ("Gelir (TL)", 24)]:
+        pdf.set_font("DejaVu", style="B", size=7)
+        for lbl, w in [("Segment", 44), ("Müşteri", 17), ("Gelir (TL)", 24)]:
             pdf.cell(w, 6, lbl, fill=True)
         pdf.ln()
 
@@ -392,7 +398,7 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
             bg = _LIGHT if i % 2 == 0 else _WHITE
             pdf.set_fill_color(*bg)
             pdf.set_text_color(0, 0, 0)
-            pdf.set_font("Helvetica", size=7)
+            pdf.set_font("DejaVu", size=7)
             pdf.cell(44, 5.5, _tr(str(row["segment"])), fill=True)
             pdf.cell(17, 5.5, str(int(row["musteri"])), fill=True, align="C")
             pdf.cell(24, 5.5, _money(row["gelir"]), fill=True, align="R")
@@ -403,8 +409,8 @@ def generate_report(user_id: int, store_name: str, store_id: int | None = None, 
 
     # Top 10 Müşteri tablosu
     if not top10.empty:
-        pdf.section_title("En Yuksek LTV — Top 10 Musteri")
-        cols2 = [("#", 12), ("Musteri Adi", 110), ("LTV (TL)", 38)]
+        pdf.section_title("En Yüksek LTV — Top 10 Müşteri")
+        cols2 = [("#", 12), ("Müşteri Adı", 110), ("LTV (TL)", 38)]
         widths2 = [c[1] for c in cols2]
         pdf.table_header(cols2)
         for i, row in top10.iterrows():

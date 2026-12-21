@@ -22,7 +22,7 @@ def run() -> None:
     stores = st.session_state.get("stores", [])
     active_store = next((s for s in stores if s["id"] == store_id), None)
     mp_label = marketplace_label(active_store.get("marketplace") if active_store else None)
-    _header("📧", "E-posta Kampanyaları", "Segment bazlı müşteri iletişimi")
+    _header("📧", "Segment Kampanya Raporu", "Segment listesi ve hazır mesaj şablonları e-postana gelir")
 
     tab_smtp, tab_send, tab_history = st.tabs([
         "⚙️ SMTP Ayarları", "🚀 Kampanya Gönder", "📋 Geçmiş"

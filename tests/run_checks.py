@@ -490,9 +490,10 @@ def _():
     assert len(doc) == 3
     text = chr(10).join(p.get_text() for p in doc)
     assert "TL3.190" in text and "%28,6" in text and "Elif" not in text, text[:400]
+    assert "Sipariş" in text and "Müşteri" in text, "Türkçe karakterler PDF'de basılmalı"
     # başlık bandı (üst 17 mm = 48 pt) ile ilk bölüm başlığı çakışmamalı
     blocks = doc[0].get_text("blocks")
-    sec = [b for b in blocks if "Ozet Metrikler" in b[4]][0]
+    sec = [b for b in blocks if "Özet Metrikler" in b[4]][0]
     assert sec[1] >= 48, f"bölüm başlığı başlık bandının içinde (y={sec[1]:.0f}pt)"
     # tuhaf mağaza adı çökmemeli
     assert generate_report(uid, "Mağaza 🚀 Ж <b>&</b> 日本", sid, "trendyol").startswith(b"%PDF")

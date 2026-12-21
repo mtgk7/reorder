@@ -1443,8 +1443,8 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;bac
       <div class="ftags"><span class="tag tb">Churn 0-100</span><span class="tag tp">RFM</span><span class="tag tg">LTV</span></div>
     </div>
     <div class="feat">
-      <div class="feat-top"><div class="fi fi-gr">&#128231;</div><div class="ft">E-posta Kampanya</div></div>
-      <div class="fd">Segmente &#246;zel &#351;ablonlarla m&#252;&#351;terilerini geri &#231;ek. SMTP entegrasyonu ile g&#246;nder.</div>
+      <div class="feat-top"><div class="fi fi-gr">&#128231;</div><div class="ft">Segment Kampanya Raporu</div></div>
+      <div class="fd">Segmentine g&#246;re m&#252;&#351;teri listesi ve haz&#305;r mesaj &#351;ablonlar&#305; e-postana gelsin; WhatsApp veya pazaryeri mesajlar&#305;yla m&#252;&#351;terini geri &#231;ek.</div>
       <div class="ftags"><span class="tag tg">SMTP</span><span class="tag to">&#350;ablonlar</span></div>
     </div>
     <div class="feat">
@@ -1587,7 +1587,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;bac
       <div class="psave h" id="es">&#8212;</div><div class="pd"></div>
       <div class="pf"><div class="pok">&#10003;</div>S&#305;n&#305;rs&#305;z Ma&#287;aza</div>
       <div class="pf"><div class="pok">&#10003;</div>T&#252;m Pro &#214;zellikler</div>
-      <div class="pf"><div class="pok">&#10003;</div>E-posta Kampanya + Haftal&#305;k Rapor</div>
+      <div class="pf"><div class="pok">&#10003;</div>Segment Raporu + Haftal&#305;k Rapor</div>
       <div class="pf"><div class="pok">&#10003;</div>Trendyol API Entegrasyonu</div>
       <div class="pf"><div class="pok">&#10003;</div>&#214;ncelikli Destek + Hesap Y&#246;neticisi</div>
       <button class="pcta cout" onclick="goRegister()">Ba&#351;la</button>
@@ -1812,8 +1812,8 @@ function goRegister(){
       </div>
       <div style="background:#fff;border:1px solid #e8edf5;border-radius:12px;padding:.9rem;box-shadow:0 1px 4px rgba(0,0,0,.04);">
         <div style="font-size:1.1rem;margin-bottom:.3rem;">📧</div>
-        <div style="font-size:.8rem;font-weight:700;color:#0f1a35;margin-bottom:.2rem;">E-posta Kampanya</div>
-        <div style="font-size:.71rem;color:#6b7280;line-height:1.5;">Segmente özel şablonlarla gönder.</div>
+        <div style="font-size:.8rem;font-weight:700;color:#0f1a35;margin-bottom:.2rem;">Segment Raporu</div>
+        <div style="font-size:.71rem;color:#6b7280;line-height:1.5;">Segment listesi + hazır mesajlar e-postana gelir.</div>
       </div>
       <div style="background:#fff;border:1px solid #e8edf5;border-radius:12px;padding:.9rem;box-shadow:0 1px 4px rgba(0,0,0,.04);">
         <div style="font-size:1.1rem;margin-bottom:.3rem;">📄</div>
@@ -1909,7 +1909,7 @@ function goRegister(){
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 🔮 Gelir Tahmini <span style="background:#F28500;color:#fff;font-size:.42rem;font-weight:800;padding:.1rem .3rem;border-radius:3px;margin-left:.2rem;">YENİ</span></div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 🔗 Cross-Sell Matrisi <span style="background:#F28500;color:#fff;font-size:.42rem;font-weight:800;padding:.1rem .3rem;border-radius:3px;margin-left:.2rem;">YENİ</span></div>
       <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 🎯 Aksiyon Önerileri <span style="background:#F28500;color:#fff;font-size:.42rem;font-weight:800;padding:.1rem .3rem;border-radius:3px;margin-left:.2rem;">YENİ</span></div>
-      <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 📧 E-posta Kampanya</div>
+      <div style="font-size:.72rem;color:#374151;margin-bottom:.28rem;">✅ 📧 Segment Kampanya Raporu</div>
       <div style="font-size:.72rem;color:#374151;">✅ 📩 Haftalık Rapor <span style="background:#F28500;color:#fff;font-size:.42rem;font-weight:800;padding:.1rem .3rem;border-radius:3px;margin-left:.2rem;">YENİ</span></div>
     </div>
     <!-- Enterprise -->

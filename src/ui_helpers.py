@@ -76,7 +76,7 @@ _SHOPIER_RAW = {
 _SHOPIER_LINKS = {k: v for k, v in _SHOPIER_RAW.items() if v.startswith("https://www.shopier.com/")}
 _PLAN_FEATURES = {
     "Starter":    ["1 Mağaza", "Dashboard & KPI", "Cohort Analizi", "PDF Rapor", "Temel E-posta Desteği"],
-    "Pro":        ["3 Mağaza", "Dashboard & KPI", "Cohort + RFM", "PDF Rapor", "E-posta Kampanya", "Öncelikli Destek"],
+    "Pro":        ["3 Mağaza", "Dashboard & KPI", "Cohort + RFM", "PDF Rapor", "Segment Kampanya Raporu", "Öncelikli Destek"],
     "Enterprise": ["Sınırsız Mağaza", "Tüm Pro Özellikler", "Trendyol API Entegrasyonu", "Öncelikli Destek", "Özel Hesap Yöneticisi"],
 }
 
