@@ -2250,6 +2250,28 @@ def show_sidebar() -> None:
     stores = st.session_state.get("stores", [])
     active_store_id = st.session_state.get("active_store_id")
 
+    # Mobilde menüden bir sayfa seçilince yan çubuğu otomatik kapat; yoksa çubuk
+    # içeriğin üstünde açık kalıyor ve ekran bozuk görünüyor.
+    import streamlit.components.v1 as _cmp_sb
+    _cmp_sb.html("""<script>
+    (function(){
+      try{
+        var P=window.parent, D=P.document;
+        if(P.__roSbAutoClose) return; P.__roSbAutoClose=true;
+        D.addEventListener('click',function(e){
+          if(P.innerWidth>768) return;
+          var btn=e.target.closest && e.target.closest('[data-testid="stSidebar"] button');
+          if(!btn || btn.closest('[data-testid="stSidebarCollapseButton"]')) return;
+          setTimeout(function(){
+            var c=D.querySelector('[data-testid="stSidebarCollapseButton"] button')
+                 ||D.querySelector('[data-testid="stSidebarCollapseButton"]');
+            if(c) c.click();
+          },450);
+        },true);
+      }catch(err){}
+    })();
+    </script>""", height=0)
+
     with st.sidebar:
         # ReOrder başlığı — tıklanınca Genel Bakış açılır
         # Not: show_sidebar() main()'de sayfa dispatch'inden ÖNCE çalışır, bu yüzden
