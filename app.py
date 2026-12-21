@@ -159,6 +159,10 @@ def _plotly_chart_tr(fig, *args, **kwargs):
         fig.update_layout(separators=",.")
     except Exception:
         pass
+    # Araç çubuğu (kamera/zoom ikonları) mobilde başlık ve efsaneyle çakışıyor
+    cfg = dict(kwargs.get("config") or {})
+    cfg.setdefault("displayModeBar", False)
+    kwargs["config"] = cfg
     return _orig_plotly_chart(fig, *args, **kwargs)
 
 
@@ -580,6 +584,10 @@ st.markdown(
         .app-header h1   { font-size: 1.2rem !important; }
         .app-header p    { font-size: 0.78rem !important; }
 
+        /* Sol üstteki menü düğmesi başlık kartının üstüne binmesin */
+        .block-container { padding-top: 3rem !important; }
+        /* Alt alta dizilen kartlar arasında boşluk */
+        [data-testid="stColumn"] { margin-bottom: 0.65rem !important; }
         /* KPI kartları */
         .kpi-card  { padding: 0.8rem 1rem !important; }
         .kpi-value { font-size: 1.5rem   !important; }
@@ -673,9 +681,6 @@ st.markdown(
             overflow-x: auto  !important;
             flex-wrap:  nowrap !important;
         }
-
-        /* Plotly grafikleri küçük ekranda alt alta */
-        .js-plotly-plot { max-height: 280px !important; }
 
         /* Mini-dash bölüm */
         .mini-dash-divider {

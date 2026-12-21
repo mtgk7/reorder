@@ -57,7 +57,7 @@ def run() -> None:
             weekday_total = weekday[~weekday["gun"].isin(["Cmt", "Paz"])]["siparis"].sum()
             _kpi(
                 "Hafta Sonu Oranı",
-                f"%{weekend / total_orders * 100:.1f}" if total_orders > 0 else "—",
+                f"%{tr_num(weekend / total_orders * 100, 1)}" if total_orders > 0 else "—",
                 sub=f"{tr_num(weekend)} sipariş",
                 icon="🗓️",
             )
@@ -69,7 +69,7 @@ def run() -> None:
             x=weekday["gun"].tolist(),
             y=weekday["siparis"].tolist(),
             marker_color=colors,
-            text=[f"%{o:.0f}" for o in weekday["oran"].tolist()],
+            text=[f"%{tr_num(o, 0)}" for o in weekday["oran"].tolist()],
             textposition="outside",
         ))
         fig1.update_layout(

@@ -381,9 +381,9 @@ def run() -> None:
 
                     c1, c2, c3, c4 = st.columns(4)
                     c1.metric("Toplam", total)
-                    c2.metric("✅ Pozitif", pos, f"%{pos/total*100:.0f}")
-                    c3.metric("❌ Negatif", neg, f"%{neg/total*100:.0f}")
-                    c4.metric("⚪ Nötr", nor, f"%{nor/total*100:.0f}")
+                    c2.metric("✅ Pozitif", pos, f"%{tr_num(pos/total*100, 0)}")
+                    c3.metric("❌ Negatif", neg, f"%{tr_num(neg/total*100, 0)}")
+                    c4.metric("⚪ Nötr", nor, f"%{tr_num(nor/total*100, 0)}")
 
                     if total > 0:
                         fig = px.pie(
@@ -447,14 +447,14 @@ def _show_analysis_results(result: dict) -> None:
     with c2:
         avg = result["avg_rating"]
         color = "#10B981" if avg >= 4.0 else ("#F59E0B" if avg >= 3.0 else "#EF4444")
-        _kpi("Ortalama Puan", f"{avg:.2f}/5", icon="⭐")
+        _kpi("Ortalama Puan", f"{tr_num(avg, 2)}/5", icon="⭐")
     with c3:
         _kpi("Negatif Yorum", str(result["neg_count"]),
-             f"%{result['neg_count']/result['total']*100:.1f}" if result["total"] else "", icon="❌")
+             f"%{tr_num(result['neg_count']/result['total']*100, 1)}" if result["total"] else "", icon="❌")
     with c4:
         pos_count = result["total"] - result["neg_count"]
         _kpi("Pozitif Yorum", str(pos_count),
-             f"%{pos_count/result['total']*100:.1f}" if result["total"] else "", icon="✅")
+             f"%{tr_num(pos_count/result['total']*100, 1)}" if result["total"] else "", icon="✅")
 
     # Puan Dağılımı
     dist = result.get("dist")

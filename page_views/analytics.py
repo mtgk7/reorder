@@ -66,7 +66,7 @@ def run() -> None:
             x_labels = [f"Ay {int(c)}" for c in show_cols]
             y_labels = [str(p) for p in display.index]
             text_labels = [
-                [f"{v:.0f}%" if v > 0 else "" for v in row]
+                [f"{tr_num(v, 0)}%" if v > 0 else "" for v in row]
                 for row in display.values
             ]
             fig = go.Figure(go.Heatmap(
@@ -74,15 +74,14 @@ def run() -> None:
                 text=text_labels, texttemplate="%{text}",
                 textfont={"size": 11},
                 colorscale="RdYlGn", zmin=0, zmax=100,
-                colorbar=dict(title="Retention %"),
+                colorbar=dict(title="%", thickness=10, len=0.9),
             ))
             fig.update_layout(
                 height=max(300, len(y_labels) * 38 + 80),
-                margin=dict(l=0, r=0, t=20, b=0),
+                margin=dict(l=8, r=0, t=20, b=0),
                 xaxis_title="İlk Alışverişten Sonraki Ay",
-                yaxis_title="Cohort (Müşteri Grubu) Ayı",
                 template="plotly_white",
-                yaxis=dict(autorange="reversed"),
+                yaxis=dict(autorange="reversed", automargin=True),
             )
             st.plotly_chart(fig, use_container_width=True)
 
@@ -203,7 +202,7 @@ def run() -> None:
                     fig_ret = go.Figure(go.Bar(
                         x=ret_df["retention_rate"], y=ret_df["product_label"], orientation="h",
                         marker=dict(color=ret_df["retention_rate"], colorscale=[[0, "#FEE2E2"], [0.5, "#F27A1A"], [1, "#10B981"]], showscale=False),
-                        text=ret_df["retention_rate"].apply(lambda v: f"%{v:.0f}"),
+                        text=ret_df["retention_rate"].apply(lambda v: f"%{tr_num(v, 0)}"),
                         textposition="outside",
                         customdata=ret_df["buyer_count"],
                         hovertemplate="<b>%{y}</b><br>Tekrar: %{x}%<br>Alıcı: %{customdata}<extra></extra>",

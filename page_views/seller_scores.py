@@ -10,6 +10,7 @@ import pandas as pd
 
 from src.database import save_seller_score, get_seller_scores, delete_seller_score
 from src.ui_helpers import _header, _section, _kpi, _plan_gate, marketplace_label
+from src.formatting import tr_num
 
 
 _SCORE_COLORS = {
@@ -123,16 +124,16 @@ def run() -> None:
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        _kpi("Genel Ortalama", f"{avg_score:.2f}/5",
+        _kpi("Genel Ortalama", f"{tr_num(avg_score, 2)}/5",
              _score_label(avg_score), icon="⭐")
     with c2:
-        _kpi("Kargo Puanı", f"{c_score:.1f}/5",
+        _kpi("Kargo Puanı", f"{tr_num(c_score, 1)}/5",
              _score_label(c_score), icon="🚚")
     with c3:
-        _kpi("İade Puanı", f"{r_score:.1f}/5",
+        _kpi("İade Puanı", f"{tr_num(r_score, 1)}/5",
              _score_label(r_score), icon="🔄")
     with c4:
-        _kpi("Memnuniyet", f"{s_score:.1f}/5",
+        _kpi("Memnuniyet", f"{tr_num(s_score, 1)}/5",
              _score_label(s_score), icon="😊")
 
     # ── Hedef Belirleme ───────────────────────────────────────────────────────
@@ -186,7 +187,7 @@ def run() -> None:
         fig.add_hline(
             y=target, line_dash="dot", line_color=color,
             opacity=0.4,
-            annotation_text=f"{name}: {target:.1f}",
+            annotation_text=f"{name}: {tr_num(target, 1)}",
             annotation_position="right",
         )
 

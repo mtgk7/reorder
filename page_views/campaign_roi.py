@@ -13,6 +13,7 @@ from src.database import (
     save_campaign_roi_entry, get_campaign_roi_entries, delete_campaign_roi_entry,
 )
 from src.ui_helpers import _header, _section, _kpi, _fmt_tl, _plan_gate
+from src.formatting import tr_num
 
 
 def run() -> None:
@@ -100,11 +101,11 @@ def run() -> None:
             _kpi(
                 "Ciro Farkı",
                 f"{'+' if r['delta_pct'] >= 0 else ''}{_fmt_tl(r['delta_rev'])}",
-                f"{delta_icon} %{r['delta_pct']:.1f}",
+                f"{delta_icon} %{tr_num(r['delta_pct'], 1)}",
                 icon="💰",
             )
         with c4:
-            _kpi("ROI", f"%{r['roi']:.1f}", sub=f"İndirim Tutarı: {_fmt_tl(r['discount_amount'])}", icon=roi_icon)
+            _kpi("ROI", f"%{tr_num(r['roi'], 1)}", sub=f"İndirim Tutarı: {_fmt_tl(r['discount_amount'])}", icon=roi_icon)
 
         # ROI özet kutusu
         if r["roi"] > 100:
@@ -184,7 +185,7 @@ def run() -> None:
                     {icon} <b style="color:#1A1A2E;">{row['campaign_name']}</b>
                     <span style="color:#6B7280;font-size:.8rem;margin-left:.5rem;">
                     {row['start_date']} — {row['end_date']} | %{row['discount_pct']:.1f} indirim</span>
-                    {'<span style="margin-left:.7rem;font-weight:700;color:' + ('#10B981' if roi_val > 0 else '#EF4444') + ';">ROI: %' + f'{roi_val:.1f}' + '</span>' if quick.get("has_data") else ''}
+                    {'<span style="margin-left:.7rem;font-weight:700;color:' + ('#10B981' if roi_val > 0 else '#EF4444') + ';">ROI: %' + f'{tr_num(roi_val, 1)}' + '</span>' if quick.get("has_data") else ''}
                     </div>""",
                     unsafe_allow_html=True,
                 )

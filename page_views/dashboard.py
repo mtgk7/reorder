@@ -83,7 +83,7 @@ def run() -> None:
     with c1:
         _kpi(
             "Tekrar Eden Müşteriler",
-            f"%{m['repeat_rate']}",
+            f"%{tr_num(m['repeat_rate'], 1)}",
             f"{tr_num(m['repeat_customers'])} müşteri geri döndü",
             icon="🔄",
         )
@@ -206,7 +206,7 @@ def run() -> None:
         st.metric(
             label="✅ Tamamlanan Siparişler",
             value=f"{tr_num(kpis['completed'])}",
-            delta=f"%{completed_pct} tamamlanma oranı",
+            delta=f"%{tr_num(completed_pct, 1)} tamamlanma oranı",
             delta_color="normal" if kpis["completed"] > 0 else "off",
         )
 
@@ -261,7 +261,8 @@ def run() -> None:
             fig_prod.update_layout(
                 height=max(260, len(top_prods) * 36 + 40),
                 margin=dict(l=0, r=60, t=8, b=0),
-                xaxis=dict(title="Toplam Satış Adedi", showgrid=True, gridcolor="#F3F4F6", zeroline=False),
+                xaxis=dict(title="Toplam Satış Adedi", showgrid=True, gridcolor="#F3F4F6", zeroline=False,
+                           range=[0, float(top_prods["total_qty"].max()) * 1.4]),  # dış etiket kırpılmasın
                 yaxis=dict(autorange="reversed", tickfont=dict(size=11)),
                 template="plotly_white",
                 plot_bgcolor="#FAFAFA",
@@ -371,9 +372,9 @@ def run() -> None:
 
             def _delta_badge(pct: float) -> str:
                 if pct > 0:
-                    return f'<span style="color:#10B981;font-weight:700;font-size:.8rem;">▲ %{abs(pct):.1f}</span>'
+                    return f'<span style="color:#10B981;font-weight:700;font-size:.8rem;">▲ %{tr_num(abs(pct), 1)}</span>'
                 elif pct < 0:
-                    return f'<span style="color:#EF4444;font-weight:700;font-size:.8rem;">▼ %{abs(pct):.1f}</span>'
+                    return f'<span style="color:#EF4444;font-weight:700;font-size:.8rem;">▼ %{tr_num(abs(pct), 1)}</span>'
                 return '<span style="color:#9CA3AF;font-size:.8rem;">— değişim yok</span>'
 
             with cc1:
@@ -462,10 +463,10 @@ def run() -> None:
                 if stok > 0:
                     gun = stok / row["gunluk_satis"]
                     renk = "🔴" if gun < 7 else "🟡" if gun < 14 else "🟢"
-                    cols[2].markdown(f"{renk} **{gun:.0f} gün**")
+                    cols[2].markdown(f"{renk} **{tr_num(gun, 0)} gün**")
                 else:
                     cols[2].markdown(
-                        f"<small style='color:#9ca3af;'>{row['gunluk_satis']:.2f} adet/gün</small>",
+                        f"<small style='color:#9ca3af;'>{tr_num(row['gunluk_satis'], 2)} adet/gün</small>",
                         unsafe_allow_html=True,
                     )
             st.markdown("&nbsp;")

@@ -946,7 +946,7 @@ def get_anomalies(user_id: int, store_id: int | None = None) -> list[dict]:
                     "type":    "revenue_drop",
                     "icon":    "🔴",
                     "title":   "Gelir Düşüşü",
-                    "message": f"Son 3 gün geliri ortalamanın %{abs(chg*100):.0f} altında.",
+                    "message": f"Son 3 gün geliri ortalamanın %{tr_num(abs(chg*100), 0)} altında.",
                     "severity": "high",
                 })
             elif chg >= 0.50:
@@ -954,7 +954,7 @@ def get_anomalies(user_id: int, store_id: int | None = None) -> list[dict]:
                     "type":    "revenue_spike",
                     "icon":    "🟢",
                     "title":   "Gelir Artışı",
-                    "message": f"Son 3 gün geliri ortalamanın %{chg*100:.0f} üstünde!",
+                    "message": f"Son 3 gün geliri ortalamanın %{tr_num(chg*100, 0)} üstünde!",
                     "severity": "low",
                 })
 
@@ -1098,7 +1098,7 @@ def get_segment_recommendations(user_id: int, store_id: int | None = None) -> li
                 "priority": "ACİL",
                 "priority_color": "#EF4444",
                 "actions": [
-                    f"Müşterilerin %{churn_pct:.0f}'ünün churn riski kritik seviyede",
+                    f"Müşterilerin %{tr_num(churn_pct, 0)}'ünün churn riski kritik seviyede",
                     "Acil retention kampanyası başlat",
                     "Segmentasyon sayfasında churn > 80 filtresi uygula",
                 ],
