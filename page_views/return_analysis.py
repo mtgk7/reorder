@@ -7,6 +7,7 @@ import plotly.graph_objects as go
 
 from src.analytics import get_return_analysis
 from src.ui_helpers import _header, _section, _kpi, _fmt_tl, _plan_gate, marketplace_label
+from src.formatting import tr_num
 
 
 def run() -> None:
@@ -41,14 +42,14 @@ def run() -> None:
     _section("📊 İade Özeti")
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        _kpi("Toplam Sipariş", f"{total:,}", icon="🛒")
+        _kpi("Toplam Sipariş", f"{tr_num(total)}", icon="🛒")
     with c2:
-        _kpi("Toplam İade", f"{ret_cnt:,}", icon="🔄")
+        _kpi("Toplam İade", f"{tr_num(ret_cnt)}", icon="🔄")
     with c3:
         oran_color = "#EF4444" if ret_rate > 10 else ("#F59E0B" if ret_rate > 5 else "#10B981")
         _kpi("İade Oranı", f"%{ret_rate}", sub=("Yüksek ⚠️" if ret_rate > 10 else "Normal"), icon="📊")
     with c4:
-        _kpi("Tamamlanan Sipariş", f"{total - ret_cnt - result.get('total_cancelled', 0):,}", icon="✅")
+        _kpi("Tamamlanan Sipariş", f"{tr_num(total - ret_cnt - result.get('total_cancelled', 0))}", icon="✅")
 
     if ret_rate > 10:
         st.markdown(

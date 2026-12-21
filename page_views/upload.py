@@ -13,6 +13,7 @@ from src.hepsiburada_api import (
 from src.analytics import get_summary_metrics
 from src.database import delete_all_orders
 from src.ui_helpers import _section, _header, _go, marketplace_label
+from src.formatting import tr_num
 
 
 def run() -> None:
@@ -82,7 +83,7 @@ def run() -> None:
             col_info = {field_labels.get(k, k): v for k, v in col_map.items()}
             st.json(col_info)
 
-            _section(f"Ön İzleme ({len(df):,} satır)")
+            _section(f"Ön İzleme ({tr_num(len(df))} satır)")
             st.dataframe(df.head(10), use_container_width=True, hide_index=True)
 
             _file_key = (getattr(uploaded, "name", ""), getattr(uploaded, "size", 0), store_id)
@@ -97,10 +98,10 @@ def run() -> None:
             if _done and _done["key"] == _file_key:
                 imp = _done["imp"]
                 _skipped_txt = (
-                    f" ({imp['skipped']:,} satır zaten yüklü olduğu için atlandı.)" if imp["skipped"] else ""
+                    f" ({tr_num(imp['skipped'])} satır zaten yüklü olduğu için atlandı.)" if imp["skipped"] else ""
                 )
                 st.markdown(
-                    f'<div class="success-box">✅ <b>{imp["inserted"]:,} yeni sipariş satırı</b> aktarıldı.{_skipped_txt}</div>',
+                    f'<div class="success-box">✅ <b>{tr_num(imp["inserted"])} yeni sipariş satırı</b> aktarıldı.{_skipped_txt}</div>',
                     unsafe_allow_html=True,
                 )
                 if st.button("📊 Analizlere Git", key="go_dashboard_after_import"):
@@ -176,7 +177,7 @@ def run() -> None:
                     st.markdown(
                         f"""<div class="success-box">
                         ⏱️ Son senkronizasyon: <b>{creds['last_sync_at']}</b>
-                        — {creds['last_sync_count']:,} sipariş eklendi
+                        — {tr_num(creds['last_sync_count'])} sipariş eklendi
                         </div>""",
                         unsafe_allow_html=True,
                     )
@@ -224,8 +225,8 @@ def run() -> None:
                                 st.markdown(
                                     f"""<div class="success-box">
                                     ✅ Senkronizasyon tamamlandı!<br>
-                                    <b>{result['inserted']:,} yeni sipariş</b> eklendi.
-                                    {f"({result['skipped']:,} tekrar atlandı.)" if result['skipped'] else ""}
+                                    <b>{tr_num(result['inserted'])} yeni sipariş</b> eklendi.
+                                    {f"({tr_num(result['skipped'])} tekrar atlandı.)" if result['skipped'] else ""}
                                     </div>""",
                                     unsafe_allow_html=True,
                                 )
@@ -293,7 +294,7 @@ def run() -> None:
                     st.markdown(
                         f"""<div class="success-box">
                         ⏱️ Son senkronizasyon: <b>{hb_creds['last_sync_at']}</b>
-                        — {hb_creds['last_sync_count']:,} sipariş eklendi
+                        — {tr_num(hb_creds['last_sync_count'])} sipariş eklendi
                         </div>""",
                         unsafe_allow_html=True,
                     )
@@ -341,8 +342,8 @@ def run() -> None:
                                 st.markdown(
                                     f"""<div class="success-box">
                                     ✅ Senkronizasyon tamamlandı!<br>
-                                    <b>{hb_result['inserted']:,} yeni sipariş</b> eklendi.
-                                    {f"({hb_result['skipped']:,} tekrar atlandı.)" if hb_result['skipped'] else ""}
+                                    <b>{tr_num(hb_result['inserted'])} yeni sipariş</b> eklendi.
+                                    {f"({tr_num(hb_result['skipped'])} tekrar atlandı.)" if hb_result['skipped'] else ""}
                                     </div>""",
                                     unsafe_allow_html=True,
                                 )
@@ -385,10 +386,10 @@ def run() -> None:
         if st.session_state.get("_sample_done"):
             res = st.session_state["_sample_done"]
             if res["inserted"] == 0 and res.get("skipped", 0) > 0:
-                _msg = (f"ℹ️ Örnek veri zaten yüklü ({res['skipped']:,} sipariş mevcut), "
+                _msg = (f"ℹ️ Örnek veri zaten yüklü ({tr_num(res['skipped'])} sipariş mevcut), "
                         "yeni kayıt eklenmedi.")
             else:
-                _msg = (f"🎉 <b>{res['inserted']:,} örnek sipariş</b> yüklendi! "
+                _msg = (f"🎉 <b>{tr_num(res['inserted'])} örnek sipariş</b> yüklendi! "
                         f"{res['n_cust']} müşteri için 12 aylık veri hazır.")
             st.markdown(
                 f'<div class="success-box">{_msg}</div>',
@@ -403,7 +404,7 @@ def run() -> None:
         if m["has_data"]:
             st.markdown(
                 f"""<div class="warn-box">
-                ⚠️ Şu anda <b>{m['total_orders']:,} sipariş</b> kayıtlı.
+                ⚠️ Şu anda <b>{tr_num(m['total_orders'])} sipariş</b> kayıtlı.
                 Tüm verileri silmek geri alınamaz!
                 </div>""",
                 unsafe_allow_html=True,
@@ -412,7 +413,7 @@ def run() -> None:
             if confirm:
                 if st.button("🗑️ Tüm Verileri Sil", type="primary"):
                     cnt = delete_all_orders(user["id"], store_id)
-                    st.success(f"{cnt:,} sipariş silindi.")
+                    st.success(f"{tr_num(cnt)} sipariş silindi.")
                     st.rerun()
         else:
             st.info("Henüz veri yüklenmemiş.")

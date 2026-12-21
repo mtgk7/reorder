@@ -13,6 +13,7 @@ from src.analytics import (
 )
 from src.database import load_goals
 from src.ui_helpers import _fmt_tl, _kpi, _header, _section, _go, _plan_gate, marketplace_label
+from src.formatting import tr_num
 
 
 def run() -> None:
@@ -67,9 +68,9 @@ def run() -> None:
     # ── KPI Satırı 1 ──
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        _kpi("Toplam Sipariş", f"{m['total_orders']:,}", icon="🛒")
+        _kpi("Toplam Sipariş", f"{tr_num(m['total_orders'])}", icon="🛒")
     with c2:
-        _kpi("Benzersiz Müşteri", f"{m['unique_customers']:,}", icon="👤")
+        _kpi("Benzersiz Müşteri", f"{tr_num(m['unique_customers'])}", icon="👤")
     with c3:
         _kpi("Toplam Gelir", _fmt_tl(m["total_revenue"]), icon="💰")
     with c4:
@@ -83,7 +84,7 @@ def run() -> None:
         _kpi(
             "Tekrar Eden Müşteriler",
             f"%{m['repeat_rate']}",
-            f"{m['repeat_customers']:,} müşteri geri döndü",
+            f"{tr_num(m['repeat_customers'])} müşteri geri döndü",
             icon="🔄",
         )
     with c2:
@@ -183,17 +184,17 @@ def run() -> None:
     k1, k2, k3 = st.columns(3)
     with k1:
         rev_k = kpis["total_revenue"] / 1000
-        rev_str = f"₺{rev_k:,.1f}K" if kpis["total_revenue"] >= 10_000 else _fmt_tl(kpis["total_revenue"])
+        rev_str = f"₺{tr_num(rev_k, 1)}K" if kpis["total_revenue"] >= 10_000 else _fmt_tl(kpis["total_revenue"])
         st.metric(
             label="💰 Toplam Ciro",
             value=rev_str,
-            delta=f"{m['total_orders']:,} toplam sipariş",
+            delta=f"{tr_num(m['total_orders'])} toplam sipariş",
             delta_color="off",
         )
     with k2:
         st.metric(
             label="⏳ Aktif Siparişler",
-            value=f"{kpis['pending']:,}",
+            value=f"{tr_num(kpis['pending'])}",
             delta="Bekleyen (Pending)",
             delta_color="normal" if kpis["pending"] > 0 else "off",
         )
@@ -204,7 +205,7 @@ def run() -> None:
         )
         st.metric(
             label="✅ Tamamlanan Siparişler",
-            value=f"{kpis['completed']:,}",
+            value=f"{tr_num(kpis['completed'])}",
             delta=f"%{completed_pct} tamamlanma oranı",
             delta_color="normal" if kpis["completed"] > 0 else "off",
         )
@@ -212,8 +213,8 @@ def run() -> None:
     _ex = kpis.get("cancelled", 0) + kpis.get("returned", 0)
     if _ex:
         st.caption(
-            f"ℹ️ {kpis.get('cancelled', 0):,} iptal ve {kpis.get('returned', 0):,} iade sipariş "
-            f"(₺{kpis.get('excluded_revenue', 0):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            f"ℹ️ {tr_num(kpis.get('cancelled', 0))} iptal ve {tr_num(kpis.get('returned', 0))} iade sipariş "
+            f"(₺{tr_num(kpis.get('excluded_revenue', 0), 2)}"
             + ") ciro, müşteri ve analizlere dahil edilmedi."
         )
 
@@ -246,7 +247,7 @@ def run() -> None:
                         colorscale=[[0, "#fdba74"], [0.5, "#F27A1A"], [1, "#c2410c"]],
                         showscale=False,
                     ),
-                    text=top_prods["total_qty"].apply(lambda v: f"{int(v):,} adet"),
+                    text=top_prods["total_qty"].apply(lambda v: f"{tr_num(int(v))} adet"),
                     textposition="outside",
                     textfont=dict(size=11, color="#374151"),
                     hovertemplate=(
@@ -330,8 +331,8 @@ def run() -> None:
             meta = goal_meta.get(metric, (metric, 0, "", "#6B7280"))
             label, current, unit, color = meta
             pct = min(round(current / target * 100) if target else 0, 100)
-            cur_fmt = f"{current:,.1f}" if isinstance(current, float) else str(current)
-            tgt_fmt = f"{target:,.0f}"
+            cur_fmt = f"{tr_num(current, 1)}" if isinstance(current, float) else str(current)
+            tgt_fmt = f"{tr_num(target, 0)}"
             with goal_cols[i]:
                 st.markdown(
                     f"""<div style="background:white;border-radius:14px;padding:1rem 1.2rem;
@@ -389,9 +390,9 @@ def run() -> None:
                 st.markdown(
                     f"""<div class="kpi-card">
                     <div class="kpi-label">🛒 SİPARİŞ</div>
-                    <div class="kpi-value">{cmp['current']['orders']:,}</div>
+                    <div class="kpi-value">{tr_num(cmp['current']['orders'])}</div>
                     <div class="kpi-sub">{cur_lbl} · {_delta_badge(cmp['delta_orders_pct'])}</div>
-                    <div style="font-size:.75rem;color:#9CA3AF;margin-top:.2rem;">{prev_lbl}: {cmp['previous']['orders']:,}</div>
+                    <div style="font-size:.75rem;color:#9CA3AF;margin-top:.2rem;">{prev_lbl}: {tr_num(cmp['previous']['orders'])}</div>
                     </div>""",
                     unsafe_allow_html=True,
                 )
@@ -399,9 +400,9 @@ def run() -> None:
                 st.markdown(
                     f"""<div class="kpi-card">
                     <div class="kpi-label">👤 MÜŞTERİ</div>
-                    <div class="kpi-value">{cmp['current']['unique_customers']:,}</div>
+                    <div class="kpi-value">{tr_num(cmp['current']['unique_customers'])}</div>
                     <div class="kpi-sub">{cur_lbl} · {_delta_badge(cmp['delta_customers_pct'])}</div>
-                    <div style="font-size:.75rem;color:#9CA3AF;margin-top:.2rem;">{prev_lbl}: {cmp['previous']['unique_customers']:,}</div>
+                    <div style="font-size:.75rem;color:#9CA3AF;margin-top:.2rem;">{prev_lbl}: {tr_num(cmp['previous']['unique_customers'])}</div>
                     </div>""",
                     unsafe_allow_html=True,
                 )

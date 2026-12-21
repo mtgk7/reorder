@@ -13,6 +13,7 @@ from src.analytics import (
     get_return_analysis, get_hourly_distribution, get_city_distribution,
 )
 from src.ui_helpers import _fmt_tl, _header, _section, _plan_limits, marketplace_label
+from src.formatting import tr_num
 
 
 def run() -> None:
@@ -224,7 +225,7 @@ def run() -> None:
                     fig_ltv2 = go.Figure(go.Bar(
                         x=ltv_df2["avg_revenue_per_buyer"], y=ltv_df2["product_label"], orientation="h",
                         marker=dict(color="#3B82F6"),
-                        text=ltv_df2["avg_revenue_per_buyer"].apply(lambda v: f"₺{v:,.0f}"),
+                        text=ltv_df2["avg_revenue_per_buyer"].apply(lambda v: f"₺{tr_num(v, 0)}"),
                         textposition="outside",
                         hovertemplate="<b>%{y}</b><br>Ort. Gelir: ₺%{x:,.2f}<extra></extra>",
                     ))
@@ -346,8 +347,8 @@ def run() -> None:
                 st.info("İade analizi için sipariş verisi bulunamadı.")
             else:
                 r1, r2, r3 = st.columns(3)
-                r1.metric("Toplam Sipariş", f"{ret_data['total_orders']:,}")
-                r2.metric("İade Edilen", f"{ret_data['total_returns']:,}")
+                r1.metric("Toplam Sipariş", f"{tr_num(ret_data['total_orders'])}")
+                r2.metric("İade Edilen", f"{tr_num(ret_data['total_returns'])}")
                 r3.metric("İade Oranı", f"%{ret_data['return_rate']}")
 
                 if not ret_data["by_product"].empty:

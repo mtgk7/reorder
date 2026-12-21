@@ -8,6 +8,7 @@ import pandas as pd
 import numpy as np
 import streamlit as st
 from src.database import get_connection
+from src.formatting import tr_num
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1021,7 +1022,7 @@ def get_segment_recommendations(user_id: int, store_id: int | None = None) -> li
                 f"{cnt} müşteriyi WhatsApp'ta kişisel mesajla ulaş",
                 "Önceki sipariş ürününü hatırlatan öneride bulun",
             ],
-            "expected_impact": f"₺{rev*0.15:,.0f} potansiyel geri kazanım",
+            "expected_impact": f"₺{tr_num(rev*0.15, 0)} potansiyel geri kazanım",
         })
 
     # Risk Altında
@@ -1080,7 +1081,7 @@ def get_segment_recommendations(user_id: int, store_id: int | None = None) -> li
                 "Referral programına davet et (arkadaşını getir %10 kazan)",
                 "Yeni ürün lansmanında öncelikli bildirim gönder",
             ],
-            "expected_impact": f"Ortalama LTV'yi ₺{rev/max(cnt,1)*0.2:,.0f} artır",
+            "expected_impact": f"Ortalama LTV'yi ₺{tr_num(rev/max(cnt,1)*0.2, 0)} artır",
         })
 
     # Yüksek Churn Alert

@@ -9,6 +9,7 @@ from src.database import (
     save_competitor_price, get_competitor_prices, delete_competitor_price,
 )
 from src.ui_helpers import _header, _section, _kpi, _fmt_tl, _plan_gate
+from src.formatting import tr_num
 
 
 def _position_label(my: float, comp: float) -> tuple[str, str]:
@@ -67,7 +68,7 @@ def run() -> None:
                 comp_col   = _find(["rakip adı","rakip adi","competitor_name","rakip mağaza","rakip magaza","satici"])
                 cprice_col = _find(["rakip fiyatı","rakip fiyati","competitor_price","rakip fiyat"])
 
-                st.caption(f"{len(df_imp):,} satır bulundu. Sütunlar: {list(df_imp.columns)}")
+                st.caption(f"{tr_num(len(df_imp))} satır bulundu. Sütunlar: {list(df_imp.columns)}")
 
                 c1, c2, c3, c4 = st.columns(4)
                 pname_col  = c1.selectbox("Ürün Adı", [None]+list(df_imp.columns), index=(list(df_imp.columns).index(pname_col)+1 if pname_col else 0))

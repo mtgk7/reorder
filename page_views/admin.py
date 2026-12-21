@@ -17,6 +17,7 @@ from src.database import (
     parse_expiry, set_contact_handled,
 )
 from src.ui_helpers import _PLAN_PRICES, _header, _section
+from src.formatting import tr_num
 
 _PLAN_LABEL = {"Starter": "Starter", "Pro": "Pro", "Enterprise": "Enterprise"}
 _PERIOD_LABEL = {"m": "Aylık (30 gün)", "q": "3 Aylık (90 gün)"}

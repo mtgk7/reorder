@@ -471,6 +471,13 @@ def _():
     assert "bağlanılamadı" in es._friendly_smtp_error(ConnectionRefusedError())
 
 
+@check("sayı biçimi: Türkçe 1.234 / 1.234,5")
+def _():
+    from src.formatting import tr_num
+    assert tr_num(1234567) == "1.234.567" and tr_num(1234.56, 1) == "1.234,6" and tr_num(0) == "0"
+    assert tr_num(None) == "None"
+
+
 try:
     import fitz  # PyMuPDF
 except Exception:  # noqa: BLE001

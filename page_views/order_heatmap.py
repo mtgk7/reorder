@@ -9,6 +9,7 @@ import numpy as np
 
 from src.analytics import get_hourly_distribution
 from src.ui_helpers import _header, _section, _kpi, _plan_gate, marketplace_label
+from src.formatting import tr_num
 
 
 def run() -> None:
@@ -50,14 +51,14 @@ def run() -> None:
         with c1:
             _kpi("En Yoğun Gün", str(peak_day), icon="📅")
         with c2:
-            _kpi("Toplam Sipariş", f"{total_orders:,}", icon="🛒")
+            _kpi("Toplam Sipariş", f"{tr_num(total_orders)}", icon="🛒")
         with c3:
             weekend = weekday[weekday["gun"].isin(["Cmt", "Paz"])]["siparis"].sum()
             weekday_total = weekday[~weekday["gun"].isin(["Cmt", "Paz"])]["siparis"].sum()
             _kpi(
                 "Hafta Sonu Oranı",
                 f"%{weekend / total_orders * 100:.1f}" if total_orders > 0 else "—",
-                sub=f"{weekend:,} sipariş",
+                sub=f"{tr_num(weekend)} sipariş",
                 icon="🗓️",
             )
 

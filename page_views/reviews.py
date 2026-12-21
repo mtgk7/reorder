@@ -13,6 +13,7 @@ from src.database import (
     save_product_reviews, get_product_reviews, delete_all_product_reviews,
 )
 from src.ui_helpers import _header, _section, _kpi, _plan_gate, marketplace_label
+from src.formatting import tr_num
 
 # ─── Türkçe sentiment keyword'leri ───────────────────────────────────────────
 POSITIVE_WORDS = [
@@ -269,7 +270,7 @@ def run() -> None:
                                if col_map["review_date"] else 0),
                     )
 
-                st.caption(f"Dosyada {len(df_raw):,} satır bulundu.")
+                st.caption(f"Dosyada {tr_num(len(df_raw))} satır bulundu.")
                 st.dataframe(df_raw.head(5), use_container_width=True, hide_index=True)
 
                 col_a, col_b = st.columns(2)
@@ -312,7 +313,7 @@ def run() -> None:
         db_reviews = get_product_reviews(user["id"], store_id)
         if db_reviews:
             st.markdown("&nbsp;")
-            _section(f"📦 Kaydedilmiş Yorumlar ({len(db_reviews):,} kayıt)")
+            _section(f"📦 Kaydedilmiş Yorumlar ({tr_num(len(db_reviews))} kayıt)")
             if st.button("📊 Kaydedilen Yorumları Analiz Et", key="analyze_db"):
                 result = analyze_product_reviews(db_reviews)
                 st.session_state["_review_result"] = result
@@ -438,7 +439,7 @@ def run() -> None:
 
 def _show_analysis_results(result: dict) -> None:
     """CSV/DB analizini görselleştirir."""
-    _section(f"📊 Analiz Sonuçları — {result['total']:,} Yorum")
+    _section(f"📊 Analiz Sonuçları — {tr_num(result['total'])} Yorum")
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:

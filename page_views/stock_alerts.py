@@ -9,6 +9,7 @@ from src.database import (
     save_stock_alert, get_stock_alerts as _db_get_alerts, delete_stock_alert,
 )
 from src.ui_helpers import _header, _section, _kpi, _plan_gate, _fmt_tl
+from src.formatting import tr_num
 
 
 def run() -> None:
@@ -127,7 +128,7 @@ def run() -> None:
                 <div style="display:flex;gap:1.5rem;flex-wrap:wrap;">
                     <div style="text-align:center;">
                         <div style="font-size:.68rem;color:#6B7280;text-transform:uppercase;font-weight:600;">Stok</div>
-                        <div style="font-size:1rem;font-weight:800;color:{text_color};">{item['stock_quantity']:,} adet</div>
+                        <div style="font-size:1rem;font-weight:800;color:{text_color};">{tr_num(item['stock_quantity'])} adet</div>
                     </div>
                     <div style="text-align:center;">
                         <div style="font-size:.68rem;color:#6B7280;text-transform:uppercase;font-weight:600;">Günlük Satış</div>

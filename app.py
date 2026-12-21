@@ -77,6 +77,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import numpy as np
 from datetime import datetime
+from src.formatting import tr_num
 
 from src.database import (
     init_db as _init_db, get_stores, create_store, rename_store, delete_store,
@@ -149,6 +150,20 @@ _init_db_once(_SCHEMA_VER)
 # tamamen bellek-içi) sebebi tespit edilemeyen bir 500 hatasına yol açıyordu
 # (2026-11-14, yerelde hiç tekrarlanmadı). Dosya tabanlı page_icon yerine sabit
 # emoji kullanmak bu kod yolunu tamamen devre dışı bırakıyor.
+# Plotly grafiklerinde (eksen/hover) Türkçe sayı biçimi: ondalık ",", binlik "."
+_orig_plotly_chart = st.plotly_chart
+
+
+def _plotly_chart_tr(fig, *args, **kwargs):
+    try:
+        fig.update_layout(separators=",.")
+    except Exception:
+        pass
+    return _orig_plotly_chart(fig, *args, **kwargs)
+
+
+st.plotly_chart = _plotly_chart_tr
+
 st.set_page_config(
     page_title="ReOrder — Pazaryeri Retention",
     page_icon="🔄",
